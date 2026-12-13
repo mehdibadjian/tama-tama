@@ -69,6 +69,16 @@ function speakText(
 }
 
 let sequenceId = 0;
+let micOpen = false;
+
+/**
+ * While the microphone is listening, Tama stays quiet, so her own voice can
+ * never be "heard" as the child's answer.
+ */
+export function setP1MicOpen(open: boolean): void {
+  micOpen = open;
+  if (open) stopP1Audio();
+}
 
 /** P1 Hub helper: reads a question prompt aloud in Singapore English or Mandarin. */
 export function playP1Audio(
@@ -78,6 +88,10 @@ export function playP1Audio(
   options: SpeakOptions = {},
 ): void {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    callbacks.onEnd?.();
+    return;
+  }
+  if (micOpen) {
     callbacks.onEnd?.();
     return;
   }
@@ -117,12 +131,12 @@ export const SLOW_RATE = 0.55;
 export function playP1Sequence(parts: SpeechPart[], callbacks: SpeakCallbacks = {}): void {
   const id = ++sequenceId;
   const queue = parts.filter(p => p.text.trim().length > 0);
-  if (queue.length === 0) {
+  if (queue.length === 0 || micOpen) {
     callbacks.onEnd?.();
     return;
   }
   const step = (i: number) => {
-    if (id !== sequenceId) return; // superseded
+    if (id !== sequenceId || micOpen) return; // superseded
     if (i >= queue.length) {
       callbacks.onEnd?.();
       return;

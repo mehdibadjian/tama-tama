@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { P1ActivityTrack, P1QuestionItem, P1SessionResult, PetState } from '@/lib/p1-curriculum-types';
@@ -7,8 +7,10 @@ import {
   WRONG_COOLDOWN_MS,
   advanceRun,
   answerRun,
+  answeredSoFar,
   buildSession,
   isRunDone,
+  skipRun,
   startRun,
   summariseRun,
   topicLevel,
@@ -16,7 +18,7 @@ import {
 } from '@/lib/p1-session';
 import { P1_MAX_STARS } from '@/lib/p1-curriculum-logic';
 import { applyP1Rewards } from '@/lib/pet-state';
-import { getP1Progress, type SeenQuestion } from '@/lib/p1-progress';
+import { getP1Progress, recordPartialSession, type SeenQuestion } from '@/lib/p1-progress';
 import { playP1Sequence, stopP1Audio, SLOW_RATE, type SpeechPart } from '@/hooks/useSpeech';
 import { useP1Progress } from '@/hooks/useP1Stores';
 import { playFanfare } from '@/lib/sfx';
@@ -79,6 +81,34 @@ function answerLang(q: P1QuestionItem): 'en-SG' | 'zh-CN' {
   return q.payload.speak || q.payload.writeHanzi ? 'zh-CN' : q.audioLang ?? 'en-SG';
 }
 
+const noSubscribe = () => () => {};
+
+/** What a session left part-way still counts for: the questions answered. */
+function partialResult(
+  run: RunState,
+  questions: P1QuestionItem[],
+  topic: string | null,
+): { result: P1SessionResult; seen: SeenQuestion[] } {
+  const answered = new Set(answeredSoFar(run));
+  const byId = new Map(questions.map(q => [q.id, q] as const));
+  const result: P1SessionResult = {
+    at: Date.now(),
+    topic,
+    total: answered.size,
+    firstTry: run.firstTryIds.length,
+    wrongTaps: run.wrongTaps,
+    stars: 0,
+  };
+  return {
+    result,
+    seen: [...answered].map(id => ({
+      id,
+      topic: byId.get(id)?.topic ?? '',
+      firstTry: run.firstTryIds.includes(id),
+    })),
+  };
+}
+
 export function P1ActivityRunner({ track }: Props) {
   const router = useRouter();
   const progress = useP1Progress();
@@ -91,14 +121,37 @@ export function P1ActivityRunner({ track }: Props) {
   const [mood, setMood] = useState<TamaMood>('idle');
   const [bubble, setBubble] = useState('');
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  // Server render shows every topic; the client then checks for a microphone API.
+  const canListen = useSyncExternalStore(noSubscribe, speechRecognitionSupported, () => true);
 
   const later = (fn: () => void, ms: number) => {
     timers.current.push(setTimeout(fn, ms));
   };
 
-  useEffect(() => () => {
+  function clearTimers() {
     timers.current.forEach(clearTimeout);
+    timers.current = [];
+  }
+
+  /** Leaving part-way still records what was answered, misses included. */
+  function savePartial(current: RunState | null, questions: P1QuestionItem[], topic: string | null) {
+    if (!current || isRunDone(current)) return;
+    const { result, seen } = partialResult(current, questions, topic);
+    recordPartialSession(track.id, result, seen);
+  }
+
+  // If the page closes or navigates away mid-session, save the attempt too.
+  const live = useRef<{ run: RunState | null; session: P1QuestionItem[]; topic: string | null }>({
+    run: null, session: [], topic: null,
+  });
+  useEffect(() => {
+    live.current = { run, session, topic: screen.name === 'play' ? screen.topic : null };
+  });
+  useEffect(() => () => {
+    clearTimers();
     stopP1Audio();
+    savePartial(live.current.run, live.current.session, live.current.topic);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const question = run?.queue[0];
@@ -125,21 +178,52 @@ export function P1ActivityRunner({ track }: Props) {
   }, [screen.name, track.title]);
 
   function startPractice(topic: string | null) {
+    clearTimers();
     const saved = getP1Progress().completedActivityIds[track.id];
-    const canListen = speechRecognitionSupported();
     const fresh = buildSession(track, {
       topic,
       size: topic ? TOPIC_SESSION_SIZE : track.sessionSize,
       avoidIds: saved?.recentQuestionIds ?? [],
       levelFor: t => topicLevel(saved?.topicStats?.[t]),
-      include: q => canListen || !q.payload.speak,
+      include: canRun,
     });
+    if (fresh.length === 0) {
+      setScreen({ name: 'menu' });
+      return;
+    }
     setSession(fresh);
     setRun(startRun(fresh));
     setCooling(false);
     setMood('idle');
     setBubble('');
     setScreen({ name: 'play', topic });
+  }
+
+  function canRun(q: P1QuestionItem): boolean {
+    return canListen || !q.payload.speak;
+  }
+
+  function leaveSession() {
+    clearTimers();
+    stopP1Audio();
+    if (screen.name === 'play') savePartial(run, session, screen.topic);
+    setRun(null);
+    setScreen({ name: 'menu' });
+  }
+
+  /** The device could not run this question (mic or stroke data failed). */
+  function handleSkip() {
+    if (!run || screen.name !== 'play') return;
+    clearTimers();
+    stopP1Audio();
+    setCooling(false);
+    const skipped = skipRun(run);
+    if (isRunDone(skipped)) finish(skipped);
+    else {
+      setRun(skipped);
+      setMood('idle');
+      setBubble('');
+    }
   }
 
   function chooseTopic(topic: string) {
@@ -195,11 +279,23 @@ export function P1ActivityRunner({ track }: Props) {
       setBubble('');
       return;
     }
+    finish(advanced);
+  }
 
-    // Session finished — reward on the tap itself, never in an effect.
+  // Session finished — reward on the tap itself, never in an effect.
+  function finish(advanced: RunState) {
+    if (screen.name !== 'play') return;
+    clearTimers();
     const now = new Date();
+    if (advanced.total === 0) {
+      // Every question was skipped by the device: nothing to score.
+      setRun(null);
+      setScreen({ name: 'menu' });
+      return;
+    }
     const result = summariseRun(advanced, screen.topic, now.getTime());
-    const seen: SeenQuestion[] = session.map(q => ({
+    const played = session.filter(q => !advanced.skippedIds.includes(q.id));
+    const seen: SeenQuestion[] = played.map(q => ({
       id: q.id,
       topic: q.topic,
       firstTry: advanced.firstTryIds.includes(q.id),
@@ -211,7 +307,7 @@ export function P1ActivityRunner({ track }: Props) {
 
     // The topic with the most misses this session, to offer a re-teach.
     const misses = new Map<string, number>();
-    for (const q of session) {
+    for (const q of played) {
       if (!advanced.firstTryIds.includes(q.id)) misses.set(q.topic, (misses.get(q.topic) ?? 0) + 1);
     }
     const weakTopic = [...misses.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
@@ -222,16 +318,19 @@ export function P1ActivityRunner({ track }: Props) {
   }
 
   const topicRows = useMemo(
-    () => track.topics.map(topic => {
-      const stat = record?.topicStats?.[topic];
-      return {
-        topic,
-        count: track.questions.filter(q => q.topic === topic).length,
-        stat,
-        level: topicLevel(stat),
-      };
-    }),
-    [track, record],
+    () => track.topics
+      .map(topic => {
+        const stat = record?.topicStats?.[topic];
+        return {
+          topic,
+          // Only questions this device can run (no speaking without a mic API).
+          count: track.questions.filter(q => q.topic === topic && (canListen || !q.payload.speak)).length,
+          stat,
+          level: topicLevel(stat),
+        };
+      })
+      .filter(row => row.count > 0),
+    [track, record, canListen],
   );
 
   // ── Lesson ────────────────────────────────────────────────────────────────
@@ -427,7 +526,7 @@ export function P1ActivityRunner({ track }: Props) {
     <main className="h-dvh flex flex-col p-6 overflow-hidden" style={{ background: '#7DD3FC' }}>
       <div className="flex items-center gap-3 mb-3">
         <button
-          onClick={() => { stopP1Audio(); setRun(null); setScreen({ name: 'menu' }); }}
+          onClick={leaveSession}
           className="text-white text-2xl font-black w-10 h-10 flex items-center justify-center"
           aria-label="Back to topics"
         >
@@ -498,10 +597,10 @@ export function P1ActivityRunner({ track }: Props) {
               <P1BagPackerWidget key={widgetKey} bag={bagPacker} phase={run.phase} locked={cooling} onResult={handleResult} />
             )}
             {speak && (
-              <P1SpeakWidget key={widgetKey} speak={speak} phase={run.phase} locked={cooling} onResult={handleResult} />
+              <P1SpeakWidget key={widgetKey} speak={speak} phase={run.phase} locked={cooling} onResult={handleResult} onSkip={handleSkip} />
             )}
             {writeHanzi && (
-              <P1WriteWidget key={widgetKey} write={writeHanzi} phase={run.phase} locked={cooling} onResult={handleResult} />
+              <P1WriteWidget key={widgetKey} write={writeHanzi} phase={run.phase} locked={cooling} onResult={handleResult} onSkip={handleSkip} />
             )}
           </motion.div>
         </AnimatePresence>

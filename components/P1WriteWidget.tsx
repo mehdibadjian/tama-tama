@@ -12,6 +12,8 @@ interface Props {
   phase: RunPhase;
   locked: boolean;
   onResult: (correct: boolean) => void;
+  /** Leave this question out when the stroke data cannot load. Never scores. */
+  onSkip: () => void;
 }
 
 const SIZE = 220;
@@ -31,7 +33,7 @@ type Stage = 'watching' | 'writing';
  * Watching again is always allowed while tracing, but slips made before it are
  * carried over, so re-watching never wipes out a shaky try.
  */
-export function P1WriteWidget({ write, phase, locked, onResult }: Props) {
+export function P1WriteWidget({ write, phase, locked, onResult, onSkip }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const writerRef = useRef<HanziWriter | null>(null);
   const [attempt, setAttempt] = useState(0);   // a fresh board per try
@@ -39,6 +41,7 @@ export function P1WriteWidget({ write, phase, locked, onResult }: Props) {
   // Level 1 opens with a demo; the widget is re-mounted for every question.
   const [stage, setStage] = useState<Stage>((write.outline ?? true) ? 'watching' : 'writing');
   const [mistakes, setMistakes] = useState(0);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const carried = useRef(0);                   // slips from a quiz abandoned to re-watch
   const onResultRef = useRef(onResult);
@@ -69,6 +72,8 @@ export function P1WriteWidget({ write, phase, locked, onResult }: Props) {
       highlightColor: '#FF8EAF',
       strokeAnimationSpeed: 0.7,
       delayBetweenStrokes: 450,
+      // Stroke data comes from a CDN; offline or behind a firewall it fails.
+      onLoadCharDataError: () => setLoadFailed(true),
     });
     writerRef.current = writer;
     let cancelled = false;
@@ -204,6 +209,12 @@ export function P1WriteWidget({ write, phase, locked, onResult }: Props) {
                 ? 'Your turn! Trace each stroke in the same order. If you slip, Tama will show the next stroke.'
                 : 'Challenge: no outline — write it from memory!'}
       </p>
+      {loadFailed && phase === 'answering' && (
+        <div className="flex flex-col items-center gap-1">
+          <p className="text-sm font-bold text-amber-700 text-center">Tama could not load this character. Check the internet.</p>
+          <button onClick={onSkip} className="text-xs font-black text-tama-ink/60 underline">Skip this one</button>
+        </div>
+      )}
       {phase === 'answering' && mistakes > 0 && stage === 'writing' && (
         <p className="text-xs font-bold text-amber-700">Slow down and follow the order — you can do it!</p>
       )}

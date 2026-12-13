@@ -95,6 +95,46 @@ export function foldSession(
   };
 }
 
+/**
+ * Pure: fold a session the child left part-way. Answered questions still
+ * count — misses included — and are remembered as seen, so quitting after a
+ * bad answer cannot bring the same question back as "new". No stars or coins,
+ * and the play count does not change; the parent still sees the attempt.
+ */
+export function foldPartialSession(
+  previous: P1TrackRecord | undefined,
+  result: P1SessionResult,
+  seen: SeenQuestion[],
+  today: string,
+): P1TrackRecord | undefined {
+  if (seen.length === 0) return previous;
+  const folded = foldSession(previous, { ...result, stars: 0 }, seen, 0, today);
+  const prev = previous ?? { count: 0, starsEarned: 0, lastPlayedTimestamp: 0 };
+  return {
+    ...folded,
+    count: prev.count,
+    starsEarned: prev.starsEarned,
+    coinsDay: prev.coinsDay,
+    coinsPaidToday: prev.coinsPaidToday,
+  };
+}
+
+export function recordPartialSession(
+  trackId: string,
+  result: P1SessionResult,
+  seen: SeenQuestion[],
+  now: Date = new Date(),
+): void {
+  if (seen.length === 0) return;
+  const progress = getP1Progress();
+  const record = foldPartialSession(progress.completedActivityIds[trackId], result, seen, todayKey(now));
+  if (!record) return;
+  saveP1Progress({
+    ...progress,
+    completedActivityIds: { ...progress.completedActivityIds, [trackId]: record },
+  });
+}
+
 /** Star Coins this track has already paid on `today`. */
 export function coinsPaidOn(record: P1TrackRecord | undefined, today: string): number {
   return record && record.coinsDay === today ? record.coinsPaidToday ?? 0 : 0;

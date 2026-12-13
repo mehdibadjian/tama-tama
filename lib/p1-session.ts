@@ -170,6 +170,7 @@ export interface RunState {
   firstTryIds: string[];    // right on the very first try
   missedIds: string[];      // wrong on the first appearance
   requeuedIds: string[];    // came back at the end after being revealed
+  skippedIds: string[];     // dropped because the device could not run them
   wrongTaps: number;
   appearance: number;       // bumps on every new question, for React keys
 }
@@ -183,6 +184,7 @@ export function startRun(questions: P1QuestionItem[]): RunState {
     firstTryIds: [],
     missedIds: [],
     requeuedIds: [],
+    skippedIds: [],
     wrongTaps: 0,
     appearance: 0,
   };
@@ -226,6 +228,35 @@ export function advanceRun(state: RunState, rng: Rng = Math.random): RunState {
     phase: 'answering',
     appearance: state.appearance + 1,
   };
+}
+
+/**
+ * Drop the question on screen because the device cannot run it (no
+ * microphone, stroke data failed to load). An untouched question leaves the
+ * session and is not scored; one already missed stays counted as missed, so
+ * skipping can never wipe out a wrong answer.
+ */
+export function skipRun(state: RunState): RunState {
+  const [q, ...rest] = state.queue;
+  if (!q || state.phase !== 'answering') return state;
+  const untouched = state.tries === 0 && !state.requeuedIds.includes(q.id) && !state.missedIds.includes(q.id);
+  return {
+    ...state,
+    queue: rest,
+    total: untouched ? state.total - 1 : state.total,
+    skippedIds: untouched ? [...state.skippedIds, q.id] : state.skippedIds,
+    tries: 0,
+    phase: 'answering',
+    appearance: state.appearance + 1,
+  };
+}
+
+/**
+ * Questions the child has actually answered so far (right or wrong), for
+ * saving a session she leaves early.
+ */
+export function answeredSoFar(state: RunState): string[] {
+  return [...state.firstTryIds, ...state.missedIds];
 }
 
 export function isRunDone(state: RunState): boolean {

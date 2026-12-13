@@ -269,7 +269,7 @@ function opposites(): P1QuestionItem[] {
 // ── Measure words ───────────────────────────────────────────────────────────
 // Distractors never include 个 (it is too often acceptable) or a word that also fits.
 const MEASURES: [string, string, string, string[], string][] = [
-  ['花', '朵', '🌸', ['只', '本', '支'], '一朵花 — 朵 is for flowers and clouds.'],
+  ['花', '朵', '🌸', ['只', '本', '条'], '一朵花 — 朵 is for flowers and clouds.'],
   ['猫', '只', '🐱', ['朵', '本', '片'], '一只猫 — 只 is for many animals.'],
   ['鱼', '条', '🐟', ['朵', '本', '片'], '一条鱼 — 条 is for long things like fish.'],
   ['笔', '支', '✏️', ['朵', '片', '双'], '一支笔 — 支 is for pens and pencils.'],
@@ -503,13 +503,19 @@ function chineseMath(): P1QuestionItem[] {
   })));
   // Challenge: the 九九乘法表 rhymes used in Chinese mental math (P2 times tables).
   const rhymes: [number, number][] = [[2, 3], [2, 4], [2, 5], [3, 3], [3, 4], [2, 6]];
+  // The rhyme says 得 only when the product is a single digit: 二四得八, but 二五一十, 三四十二.
+  const rhymeLine = (a: number, b: number) => {
+    const p = a * b;
+    const head = `${CN_DIGITS[a]}${CN_DIGITS[b]}`;
+    return p < 10 ? `${head}得${CN_DIGITS[p]}` : `${head}${p === 10 ? '一十' : chineseNumber(p)}`;
+  };
   rhymes.forEach(([a, b]) => out.push({
     ...mc({
       id: id(), topic: T_CMATH,
-      prompt: `乘法口诀：${CN_DIGITS[a]}${CN_DIGITS[b]}得几？`, audio: `${CN_DIGITS[a]}${CN_DIGITS[b]}得几？`, lang: zh,
+      prompt: `乘法口诀：${CN_DIGITS[a]}${CN_DIGITS[b]} ……？`, audio: `乘法口诀，${CN_DIGITS[a]}${CN_DIGITS[b]}`, lang: zh,
       intro: `Times table rhyme: what is ${a} times ${b}?`,
       answer: chineseNumber(a * b), wrong: [...new Set([a * b + 1, a + b, a * b - 2, a * b + 2])].filter(x => x !== a * b).slice(0, 3).map(chineseNumber),
-      explain: `${CN_DIGITS[a]}${CN_DIGITS[b]}得${chineseNumber(a * b)}: ${a} × ${b} = ${a * b}.`,
+      explain: `${rhymeLine(a, b)}: ${a} × ${b} = ${a * b}.`,
       visual: { kind: 'groups', emoji: '⭐', groups: a, each: b },
     }),
     level: 2,
@@ -519,7 +525,8 @@ function chineseMath(): P1QuestionItem[] {
 
 // ── Challenge reading (一下 → 二上 characters) ──────────────────────────────
 const CHALLENGE_CHARS: [string, string, string, string, string[]][] = [
-  ['🌳', '树', 'shù', 'tree', ['村', '林', '木']],
+  // 木 is taught as "tree / wood" at level 1, so it must not be a wrong option here.
+  ['🌳', '树', 'shù', 'tree', ['村', '林', '对']],
   ['🍵', '茶', 'chá', 'tea', ['草', '花', '菜']],
   ['🍬', '糖', 'táng', 'sugar / sweet', ['汤', '唐', '米']],
   ['🧊', '冰', 'bīng', 'ice', ['水', '冷', '永']],
@@ -528,7 +535,8 @@ const CHALLENGE_CHARS: [string, string, string, string, string[]][] = [
 ];
 const CHALLENGE_OPPOSITES: [string, string, string, string[]][] = [
   ['冷', '热', 'cold ↔ hot', ['冰', '凉', '水']],
-  ['新', '旧', 'new ↔ old', ['古', '老', '好']],
+  // 老 is also an opposite of 新 (新手/老手), so it is not offered.
+  ['新', '旧', 'new ↔ old', ['大', '少', '好']],
   ['轻', '重', 'light ↔ heavy', ['大', '多', '高']],
   ['远', '近', 'far ↔ near', ['走', '到', '边']],
 ];
@@ -624,7 +632,7 @@ export const CHINESE_LESSONS: P1Lesson[] = [
   ]),
   lesson(T_STROKE, [
     { say: 'Characters are built from small strokes. 横 goes across, from left to right.', zh: '横',
-      visual: { kind: 'strokeOrder', char: '一', pinyin: 'héng', meaning: 'across' } },
+      visual: { kind: 'strokeOrder', char: '一', pinyin: 'yī', meaning: 'one — a single 横 stroke' } },
     { say: '竖 goes straight down, from top to bottom.', zh: '竖', visual: { kind: 'text', text: '丨 竖 shù', lang: 'zh-CN' } },
     { say: '撇 sweeps down to the left, and 捺 sweeps down to the right. Together they make 人, person!', zh: '人',
       visual: { kind: 'strokeOrder', char: '人', pinyin: 'rén', meaning: 'person' } },

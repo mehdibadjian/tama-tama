@@ -8,15 +8,17 @@ import {
   answerRun,
   buildSession,
   coinsToPay,
+  answeredSoFar,
   isRunDone,
   prepareQuestion,
+  skipRun,
   seededRng,
   starsForAccuracy,
   startRun,
   summariseRun,
   topicLevel,
 } from '../lib/p1-session';
-import { coinsPaidOn, foldSession } from '../lib/p1-progress';
+import { coinsPaidOn, foldPartialSession, foldSession } from '../lib/p1-progress';
 import { heardTarget, writingPassed } from '../lib/p1-curriculum-logic';
 
 const math = P1_CURRICULUM_DATA.find(t => t.id === 'sg_p1_math')!;
@@ -141,6 +143,48 @@ describe('Tapping every option is never a way through', () => {
     expect(starsForAccuracy(5, 10)).toBe(1);
     expect(starsForAccuracy(4, 10)).toBe(0);
     expect(starsForAccuracy(0, 0)).toBe(0);
+  });
+});
+
+describe('Quitting and skipping are not escape hatches', () => {
+  const today = '2026-12-13';
+  const qs = () => buildSession(math, { rng: seededRng(9), size: 4 });
+
+  test('leaving after a miss still records the miss and marks the question as seen', () => {
+    const run = answerRun(answerRun(startRun(qs()), false), false); // revealed
+    const missed = run.queue[0];
+    expect(answeredSoFar(run)).toEqual([missed.id]);
+    const record = foldPartialSession(
+      undefined,
+      { at: 1, topic: null, total: 1, firstTry: 0, wrongTaps: 2, stars: 3 },
+      [{ id: missed.id, topic: missed.topic, firstTry: false }],
+      today,
+    )!;
+    expect(record.recentQuestionIds).toContain(missed.id);
+    expect(record.topicStats?.[missed.topic]).toMatchObject({ seen: 1, firstTry: 0 });
+    expect(record.history?.[0]).toMatchObject({ wrongTaps: 2, stars: 0 }); // parent sees it; no stars
+    expect(record.count).toBe(0);
+    expect(record.starsEarned).toBe(0);
+    expect(record.coinsPaidToday ?? 0).toBe(0);
+  });
+
+  test('leaving before answering anything records nothing', () => {
+    expect(foldPartialSession(undefined, { at: 1, topic: null, total: 0, firstTry: 0, wrongTaps: 0, stars: 0 }, [], today))
+      .toBeUndefined();
+  });
+
+  test('a device skip on an untouched question drops it from scoring', () => {
+    const run = skipRun(startRun(qs()));
+    expect(run.total).toBe(3);
+    expect(run.queue).toHaveLength(3);
+    expect(run.skippedIds).toHaveLength(1);
+  });
+
+  test('skipping after a miss keeps the miss counted', () => {
+    const run = skipRun(answerRun(startRun(qs()), false));
+    expect(run.total).toBe(4);
+    expect(run.missedIds).toHaveLength(1);
+    expect(run.skippedIds).toHaveLength(0);
   });
 });
 

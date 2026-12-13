@@ -90,6 +90,16 @@ describe('P1 content banks are complete and well-formed', () => {
     }
   });
 
+  test('times-table rhymes drop 得 once the product reaches ten (二五一十, 三四十二)', () => {
+    const rhymes = P1_CURRICULUM_DATA.flatMap(t => t.questions).filter(q => q.prompt.startsWith('乘法口诀'));
+    expect(rhymes.length).toBeGreaterThan(0);
+    for (const q of rhymes) {
+      const explain = q.payload.multipleChoice!.explanation!;
+      const [, product] = explain.match(/= (\d+)\.$/)!;
+      expect(explain.includes('得'), q.id).toBe(Number(product) < 10);
+    }
+  });
+
   test('Chinese track covers writing and speaking, with Mandarin audio', () => {
     const chinese = P1_CURRICULUM_DATA.find(t => t.subject === 'chinese')!;
     const write = chinese.questions.filter(q => q.payload.writeHanzi);

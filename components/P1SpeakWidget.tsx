@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import type { SpeakPayload } from '@/lib/p1-curriculum-types';
 import type { RunPhase } from '@/lib/p1-session';
 import { heardTarget } from '@/lib/p1-curriculum-logic';
-import { playP1Audio, stopP1Audio } from '@/hooks/useSpeech';
+import { playP1Audio, setP1MicOpen } from '@/hooks/useSpeech';
 import { playChime, playRetry } from '@/lib/sfx';
 
 // Minimal typing for the Web Speech recogniser (not in TypeScript's DOM lib everywhere).
@@ -39,22 +39,32 @@ interface Props {
   phase: RunPhase;
   locked: boolean;
   onResult: (correct: boolean) => void;
+  /** Leave this question out when the device cannot listen. Never scores. */
+  onSkip: () => void;
 }
+
+const HARD_ERRORS = ['not-allowed', 'service-not-allowed', 'network', 'audio-capture', 'language-not-supported'];
 
 /**
  * 说一说: Tama says a Mandarin word or phrase, the child repeats it into the
  * microphone, and the browser's zh-CN recogniser checks it. A recogniser
  * hiccup (silence, no permission) is never counted as a wrong answer.
  */
-export function P1SpeakWidget({ speak, phase, locked, onResult }: Props) {
+export function P1SpeakWidget({ speak, phase, locked, onResult, onSkip }: Props) {
   const [listening, setListening] = useState(false);
+  const [failures, setFailures] = useState(0);
+  const [hardFailure, setHardFailure] = useState(false);
   const [heard, setHeard] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const recRef = useRef<Recognition | null>(null);
 
-  useEffect(() => () => recRef.current?.abort(), []);
+  useEffect(() => () => {
+    recRef.current?.abort();
+    setP1MicOpen(false);
+  }, []);
 
   function model() {
+    if (listening) return;
     playP1Audio(speak.text, 'zh-CN');
   }
 
@@ -63,9 +73,9 @@ export function P1SpeakWidget({ speak, phase, locked, onResult }: Props) {
     const Ctor = recognitionCtor();
     if (!Ctor) {
       setProblem('This device cannot listen. Ask a grown-up to use Chrome or Safari.');
+      setHardFailure(true);
       return;
     }
-    stopP1Audio();
     const rec = new Ctor();
     rec.lang = 'zh-CN';
     rec.interimResults = false;
@@ -83,6 +93,7 @@ export function P1SpeakWidget({ speak, phase, locked, onResult }: Props) {
       onResult(ok);
     };
     rec.onerror = e => {
+      if (HARD_ERRORS.includes(e.error)) setHardFailure(true);
       setProblem(
         e.error === 'not-allowed' || e.error === 'service-not-allowed'
           ? 'Tama needs the microphone. Ask a grown-up to allow it.'
@@ -92,18 +103,25 @@ export function P1SpeakWidget({ speak, phase, locked, onResult }: Props) {
       );
     };
     rec.onend = () => {
+      setP1MicOpen(false);
       setListening(false);
-      if (!gotResult) setProblem(p => p ?? 'Tama did not hear anything. Tap the mic and try again!');
+      if (!gotResult) {
+        setFailures(f => f + 1);
+        setProblem(p => p ?? 'Tama did not hear anything. Tap the mic and try again!');
+      }
     };
 
     setProblem(null);
     setHeard(null);
     setListening(true);
+    setP1MicOpen(true); // Tama stays quiet so the mic only hears the child
     recRef.current = rec;
     try {
       rec.start();
     } catch {
+      setP1MicOpen(false);
       setListening(false);
+      setFailures(f => f + 1);
       setProblem('Hmm, the microphone is busy. Try again!');
     }
   }
@@ -117,7 +135,11 @@ export function P1SpeakWidget({ speak, phase, locked, onResult }: Props) {
       </div>
 
       <div className="flex gap-3 items-center">
-        <button onClick={model} className="bg-white shadow rounded-2xl px-4 py-3 font-black text-tama-purple">
+        <button
+          onClick={model}
+          disabled={listening}
+          className="bg-white shadow rounded-2xl px-4 py-3 font-black text-tama-purple disabled:opacity-40"
+        >
           🔊 Tama says
         </button>
         <motion.button
@@ -142,6 +164,11 @@ export function P1SpeakWidget({ speak, phase, locked, onResult }: Props) {
         <p className="text-sm font-bold text-tama-ink/70" lang="zh">Tama heard: “{heard || '…'}”</p>
       )}
       {problem && <p className="text-sm font-bold text-amber-700 text-center">{problem}</p>}
+      {phase === 'answering' && !listening && (hardFailure || failures >= 2) && (
+        <button onClick={onSkip} className="text-xs font-black text-tama-ink/60 underline">
+          The microphone is not working — skip this one
+        </button>
+      )}
       {phase === 'revealed' && (
         <p className="bg-amber-100 text-tama-ink text-sm font-bold rounded-2xl px-4 py-3 text-center">
           Listen again: {speak.text} ({speak.pinyin}). Say it slowly with Tama — we will try again soon!
