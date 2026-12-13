@@ -3,10 +3,12 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import type { NumberBondPayload } from '@/lib/p1-curriculum-types';
 import { expectedBondAnswer, missingBondSlot } from '@/lib/p1-curriculum-logic';
+import type { RunPhase } from '@/lib/p1-session';
 import { playChime, playRetry } from '@/lib/sfx';
 
 interface Props {
   bond: NumberBondPayload;
+  phase: RunPhase;
   locked: boolean;
   onResult: (correct: boolean) => void;
 }
@@ -60,26 +62,27 @@ function BondCircle({
  *
  * The slot the child must solve is null in the payload and shows a blinking "?".
  */
-export function NumberBondWidget({ bond, locked, onResult }: Props) {
-  const [placed, setPlaced] = useState<number | null>(null);
+export function NumberBondWidget({ bond, phase, locked, onResult }: Props) {
+  const [wrong, setWrong] = useState<number[]>([]);
   const [shake, setShake] = useState<number | null>(null);
 
   const slot   = missingBondSlot(bond);
   const answer = expectedBondAnswer(bond) ?? bond.correctAnswer;
+  const filled = phase !== 'answering';
 
   function valueFor(which: 'whole' | 'partA' | 'partB'): number | string {
-    if (which === slot) return placed ?? '?';
+    if (which === slot) return filled ? answer : '?';
     return bond[which] ?? 0;
   }
 
   function tap(option: number) {
-    if (locked || placed !== null) return;
+    if (locked || filled || wrong.includes(option)) return;
     if (option === answer) {
-      setPlaced(option);
       playChime();
       onResult(true);
     } else {
       playRetry();
+      setWrong(w => [...w, option]);
       setShake(option);
       onResult(false);
     }
@@ -90,24 +93,29 @@ export function NumberBondWidget({ bond, locked, onResult }: Props) {
       <svg viewBox="0 0 300 200" className="w-full max-w-[300px]" role="img" aria-label="Number bond tree">
         <line x1={150} y1={45 + R - 6} x2={70}  y2={155 - R + 6} stroke="#A855F7" strokeWidth={4} />
         <line x1={150} y1={45 + R - 6} x2={230} y2={155 - R + 6} stroke="#A855F7" strokeWidth={4} />
-        <BondCircle cx={150} cy={45}  label={valueFor('whole')} isOpen={slot === 'whole'} revealed={placed !== null && slot === 'whole'} />
-        <BondCircle cx={70}  cy={155} label={valueFor('partA')} isOpen={slot === 'partA'} revealed={placed !== null && slot === 'partA'} />
-        <BondCircle cx={230} cy={155} label={valueFor('partB')} isOpen={slot === 'partB'} revealed={placed !== null && slot === 'partB'} />
+        <BondCircle cx={150} cy={45}  label={valueFor('whole')} isOpen={slot === 'whole'} revealed={filled && slot === 'whole'} />
+        <BondCircle cx={70}  cy={155} label={valueFor('partA')} isOpen={slot === 'partA'} revealed={filled && slot === 'partA'} />
+        <BondCircle cx={230} cy={155} label={valueFor('partB')} isOpen={slot === 'partB'} revealed={filled && slot === 'partB'} />
       </svg>
 
       <div className="flex gap-3 flex-wrap justify-center">
         {bond.options.map(n => {
-          const used = placed === n;
+          const crossed = wrong.includes(n);
+          const isAnswer = n === answer;
           return (
             <motion.button
               key={n}
               onClick={() => tap(n)}
-              disabled={locked || used}
+              disabled={locked || filled || crossed}
               className={`w-16 h-16 rounded-full text-2xl font-black shadow-lg border-4 transition-colors ${
-                used
-                  ? 'bg-tama-purple border-tama-purple text-white opacity-60'
-                  : 'bg-white border-tama-purple/20 text-tama-ink'
-              }`}
+                filled && isAnswer
+                  ? phase === 'solved'
+                    ? 'bg-tama-purple border-tama-purple text-white'
+                    : 'bg-amber-100 border-amber-400 text-tama-ink'
+                  : crossed
+                    ? 'bg-gray-100 border-gray-200 text-tama-ink/30 line-through'
+                    : 'bg-white border-tama-purple/20 text-tama-ink'
+              } ${locked && !crossed ? 'opacity-60' : ''}`}
               animate={shake === n ? { x: [-8, 8, -6, 6, 0] } : {}}
               onAnimationComplete={() => { if (shake === n) setShake(null); }}
               whileTap={{ scale: 0.9 }}
@@ -118,8 +126,14 @@ export function NumberBondWidget({ bond, locked, onResult }: Props) {
         })}
       </div>
 
-      <p className="text-tama-ink/50 text-xs font-bold">
-        {placed === null ? 'Tap the number that fills the ? box' : '✓ Well done!'}
+      <p className="text-tama-ink/60 text-xs font-bold text-center">
+        {phase === 'solved'
+          ? '✓ Well done!'
+          : phase === 'revealed'
+            ? `The missing number is ${answer}. Count on from the part you know!`
+            : wrong.length > 0
+              ? 'One more try — use the whole and the part you know.'
+              : 'Tap the number that fills the ? box'}
       </p>
     </div>
   );

@@ -10,7 +10,7 @@ import {
   isBondConsistent,
   judgePayment,
   missingBondSlot,
-  starsForAttempt,
+  oneWayToPay,
 } from '../lib/p1-curriculum-logic';
 import { nextStreak } from '../lib/p1-progress';
 
@@ -56,8 +56,7 @@ describe('Singapore P1 Curriculum & Logic Suite', () => {
   });
 
   test('A bond always opens exactly one slot for the child to solve', () => {
-    const bond = P1_CURRICULUM_DATA.find(t => t.subject === 'mathematics')!
-      .questions.find(q => q.type === 'number_bond')!.payload.numberBond!;
+    const bond = { whole: 8, partA: 5, partB: null, options: [2, 3, 4, 5], correctAnswer: 3 };
     expect(missingBondSlot(bond)).toBe('partB');
     expect(expectedBondAnswer(bond)).toBe(3);
   });
@@ -77,26 +76,32 @@ describe('Singapore P1 Curriculum & Logic Suite', () => {
 
     expect(orders.length).toBeGreaterThan(0);
     for (const order of orders) {
-      // Greedy from the largest coin down — a P1-sized proof of solvability.
-      let remaining = order.itemPriceCents;
-      for (const cent of [...order.availableCoins].sort((a, b) => b - a)) {
-        while (remaining >= cent) remaining -= cent;
-      }
-      expect(remaining).toBe(0);
+      // Greedy from the largest denomination down — the same worked answer Tama shows.
+      expect(oneWayToPay(order.itemPriceCents, order.availableCoins)).not.toBeNull();
       expect(judgePayment(order.itemPriceCents, order.itemPriceCents)).toBe('exact');
-      expect(judgePayment(50, order.itemPriceCents)).toBe('short');
+      expect(judgePayment(order.itemPriceCents - 5, order.itemPriceCents)).toBe('short');
       expect(judgePayment(order.itemPriceCents + 100, order.itemPriceCents)).toBe('over');
     }
   });
 
-  test('the syllabus pays with a $2 coin as well, so children meet every circulating denomination', () => {
+  test('Singapore money is real: coins up to $1, $2/$5/$10 as notes, no $2 coin', () => {
     const orders = allQuestions()
       .map(q => q.payload.moneyCanteen)
       .filter(o => o !== undefined);
-
-    expect(orders.some(o => o.availableCoins.includes(200))).toBe(true);
-    expect(orders.some(o => o.itemPriceCents >= 200)).toBe(true);
+    const used = new Set(orders.flatMap(o => o.availableCoins));
+    for (const d of used) expect([5, 10, 20, 50, 100, 200, 500, 1000]).toContain(d);
+    expect(used.has(200)).toBe(true);
+    expect(used.has(1000)).toBe(true);
     expect(formatCents(200)).toBe('$2.00');
+  });
+
+  test('P1-level money items keep cents and dollars separate (mixed amounts are challenge only)', () => {
+    for (const q of allQuestions()) {
+      const o = q.payload.moneyCanteen;
+      if (!o || (q.level ?? 1) === 2) continue;
+      const cents = o.itemPriceCents;
+      expect(cents <= 100 || cents % 100 === 0).toBe(true);
+    }
   });
 
   test('Multiple choice payloads point at a real option', () => {
@@ -128,26 +133,23 @@ describe('Singapore P1 Curriculum & Logic Suite', () => {
       expect(shelf).toHaveLength(bag.validItems.length + bag.decoyItems.length);
 
       const answer = [...bag.validItems];
-      expect(isAnswerCorrect({ id: 'x', type: 'school_bag_packer', prompt: '', payload: { bagPacker: bag } }, answer)).toBe(true);
-      expect(isAnswerCorrect({ id: 'x', type: 'school_bag_packer', prompt: '', payload: { bagPacker: bag } }, [...answer, bag.decoyItems[0]])).toBe(false);
+      expect(isAnswerCorrect({ id: 'x', type: 'school_bag_packer', topic: 'bag', prompt: '', payload: { bagPacker: bag } }, answer)).toBe(true);
+      expect(isAnswerCorrect({ id: 'x', type: 'school_bag_packer', topic: 'bag', prompt: '', payload: { bagPacker: bag } }, [...answer, bag.decoyItems[0]])).toBe(false);
     }
   });
 
   test('isAnswerCorrect judges each payload type', () => {
     const byId = (id: string) => allQuestions().find(q => q.id === id)!;
 
-    expect(isAnswerCorrect(byId('eng_01'), 1)).toBe(true);
-    expect(isAnswerCorrect(byId('eng_01'), 0)).toBe(false);
-    expect(isAnswerCorrect(byId('math_nb_01'), 3)).toBe(true);
-    expect(isAnswerCorrect(byId('math_money_01'), [50, 20, 10])).toBe(true);
-    expect(isAnswerCorrect(byId('math_money_01'), [50, 20])).toBe(false);
-  });
-
-  test('Stars never hit zero — finishing always earns one', () => {
-    expect(starsForAttempt(4, 0)).toBe(3);
-    expect(starsForAttempt(4, 1)).toBe(2);
-    expect(starsForAttempt(4, 4)).toBe(1);
-    expect(starsForAttempt(0, 0)).toBe(1);
+    const mcq = allQuestions().find(q => q.payload.multipleChoice)!;
+    expect(isAnswerCorrect(mcq, mcq.payload.multipleChoice!.correctIndex)).toBe(true);
+    expect(isAnswerCorrect(mcq, mcq.payload.multipleChoice!.correctIndex + 1)).toBe(false);
+    const bond = allQuestions().find(q => q.payload.numberBond)!;
+    expect(isAnswerCorrect(bond, bond.payload.numberBond!.correctAnswer)).toBe(true);
+    const money = byId('math_money_001');
+    const pay = oneWayToPay(money.payload.moneyCanteen!.itemPriceCents, money.payload.moneyCanteen!.availableCoins)!;
+    expect(isAnswerCorrect(money, pay)).toBe(true);
+    expect(isAnswerCorrect(money, pay.slice(1))).toBe(false);
   });
 
   test('Streak grows day by day and resets after a skipped day', () => {

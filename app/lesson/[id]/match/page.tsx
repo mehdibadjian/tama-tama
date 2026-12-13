@@ -33,7 +33,8 @@ export default function MatchPage() {
   const [choices, setChoices]   = useState<VocabItem[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [roundState, setRound]  = useState<RoundState>('idle');
-  const [score, setScore]       = useState(0);
+  const [score, setScore]       = useState(0);     // first-try matches only
+  const [missed, setMissed]     = useState(false); // current word already had a wrong tap
   const [done, setDone]         = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -47,6 +48,7 @@ export default function MatchPage() {
     setChoices(pickChoices(next, lessonVocab));
     setSelected(null);
     setRound('idle');
+    setMissed(false);
     // Delay so navigation animation settles before TTS fires
     timerRef.current = setTimeout(() => speakEnglish(`Find the ${next.english}`), 500);
   }
@@ -66,7 +68,8 @@ export default function MatchPage() {
 
     if (vocab.id === target?.id) {
       setRound('correct');
-      setScore(s => s + 1);
+      // Tapping every card until one is right must not earn full stars.
+      if (!missed) setScore(s => s + 1);
       timerRef.current = setTimeout(() => {
         const remaining = queue.slice(1);
         setQueue(remaining);
@@ -74,6 +77,8 @@ export default function MatchPage() {
       }, 1100);
     } else {
       setRound('wrong');
+      setMissed(true);
+      setChoices(c => shuffle(c));
       timerRef.current = setTimeout(() => {
         setSelected(null);
         setRound('idle');

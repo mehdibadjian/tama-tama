@@ -24,7 +24,7 @@ describe('P1 parent dashboard reporting', () => {
     expect(english.plays).toBe(0);
     expect(english.lastPlayed).toBe('Not yet');
     expect(english.title).toBe('English Explorer');
-    expect(english.questionCount).toBe(4);
+    expect(english.questionCount).toBe(P1_CURRICULUM_DATA[0].questions.length);
   });
 
   test('a played track reports its best stars, play count, and a friendly date', () => {
@@ -38,6 +38,31 @@ describe('P1 parent dashboard reporting', () => {
     expect(math.stars).toBe(2);
     expect(math.plays).toBe(3);
     expect(math.lastPlayed).toBe('Today');
+  });
+
+  test('the parent sees first-try accuracy, weak topics and challenge topics', () => {
+    const math = P1_CURRICULUM_DATA.find(t => t.id === 'sg_p1_math')!;
+    const progress: P1UserProgress = {
+      ...EMPTY_P1_PROGRESS,
+      completedActivityIds: {
+        sg_p1_math: {
+          count: 2, starsEarned: 1, lastPlayedTimestamp: at(2026, 10, 25),
+          history: [
+            { at: at(2026, 10, 25), topic: null, total: 10, firstTry: 5, wrongTaps: 12, stars: 1 },
+            { at: at(2026, 10, 24), topic: null, total: 10, firstTry: 7, wrongTaps: 4, stars: 2 },
+          ],
+          topicStats: {
+            [math.topics[0]]: { seen: 6, firstTry: 6, recent: [1, 1, 1, 1, 1, 1] },
+            [math.topics[5]]: { seen: 4, firstTry: 1, recent: [0, 0, 1, 0] },
+          },
+        },
+      },
+    };
+    const row = p1ParentSummary(progress, P1_CURRICULUM_DATA, '2026-10-25').find(r => r.trackId === 'sg_p1_math')!;
+    expect(row.recentAccuracy).toBe(60);
+    expect(row.wrongTapsPerQuestion).toBe(0.8);
+    expect(row.weakTopics).toEqual([math.topics[5]]);
+    expect(row.challengeTopics).toEqual([math.topics[0]]);
   });
 
   test('yesterday and older dates read the way a parent expects', () => {

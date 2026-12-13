@@ -106,14 +106,25 @@ export function bagShelfItems(bag: BagPackerPayload): string[] {
 }
 
 /**
- * 3 stars when nothing was missed, 2 when most was right, 1 for finishing.
- * A child who finishes always earns a star — never zero.
+ * One way to pay an exact amount, largest denomination first — shown to the
+ * child after two wrong payments so they learn it rather than keep guessing.
+ * Returns null if the amount cannot be made from the given denominations.
  */
-export function starsForAttempt(total: number, missedFirstTry: number): number {
-  if (total <= 0) return 1;
-  if (missedFirstTry === 0) return P1_MAX_STARS;
-  if (missedFirstTry <= Math.floor(total / 3)) return 2;
-  return 1;
+export function oneWayToPay(priceCents: number, denominations: number[]): number[] | null {
+  const out: number[] = [];
+  let remaining = priceCents;
+  for (const d of [...denominations].sort((a, b) => b - a)) {
+    while (remaining >= d) {
+      out.push(d);
+      remaining -= d;
+    }
+  }
+  return remaining === 0 ? out : null;
+}
+
+/** In Singapore, 5¢–$1 are coins and $2 and above are notes. */
+export function isNote(cents: number): boolean {
+  return cents >= 200;
 }
 
 /** A track is always scored out of three stars, on the card and on the result screen. */
@@ -130,8 +141,10 @@ export function p1StarBadge(starsEarned: number): string {
  * so the runner asks one question instead of switching on every type itself.
  */
 export function isAnswerCorrect(question: P1QuestionItem, guess: unknown): boolean {
-  const { numberBond, moneyCanteen, multipleChoice, bagPacker } = question.payload;
+  const { numberBond, moneyCanteen, multipleChoice, bagPacker, speak, writeHanzi } = question.payload;
 
+  // Speaking and writing are judged inside their widgets (recogniser / stroke quiz).
+  if (speak || writeHanzi) return guess === true;
   if (numberBond) return guess === numberBond.correctAnswer;
   if (multipleChoice) return guess === multipleChoice.correctIndex;
   if (moneyCanteen) {
@@ -145,4 +158,38 @@ export function isAnswerCorrect(question: P1QuestionItem, guess: unknown): boole
     );
   }
   return false;
+}
+
+/** Strip punctuation and spaces so "老师，好！" and "老师好" compare equal. */
+export function normaliseHanzi(text: string): string {
+  return text.replace(/[\s\p{P}\p{S}]/gu, '');
+}
+
+/**
+ * Did the child say the target? Speech recognisers return whole sentences and
+ * sometimes pick a homophone (妈/马), so accept the target appearing anywhere,
+ * or at least `threshold` of its characters heard in order.
+ */
+export function heardTarget(alternatives: string[], target: string, threshold = 0.6): boolean {
+  const want = [...normaliseHanzi(target)];
+  if (want.length === 0) return false;
+  return alternatives.some(raw => {
+    const heard = normaliseHanzi(raw);
+    if (heard.includes(want.join(''))) return true;
+    let i = 0;
+    let matched = 0;
+    for (const ch of heard) {
+      const at = want.indexOf(ch, i);
+      if (at >= 0) {
+        matched++;
+        i = at + 1;
+      }
+    }
+    return matched / want.length >= threshold && want.length >= 2;
+  });
+}
+
+/** Stroke-quiz verdict: right if the child made only a few slips across the whole character. */
+export function writingPassed(totalMistakes: number, strokeCount: number): boolean {
+  return totalMistakes <= Math.max(2, Math.ceil(strokeCount / 3));
 }
