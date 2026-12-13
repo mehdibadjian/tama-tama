@@ -68,7 +68,7 @@ export function P1LessonPlayer({ lesson, accentColor, onDone, onBack }: Props) {
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto pb-4 flex flex-col items-center gap-3">
-        <div className="flex items-end gap-2 w-full max-w-sm">
+        <div className="flex items-end gap-2 w-full max-w-sm md:max-w-xl">
           <TamaCharacter size={110} uniform teacher mood={talking ? 'talking' : 'idle'} className="flex-shrink-0" />
           <AnimatePresence mode="wait">
             <motion.div
@@ -76,7 +76,7 @@ export function P1LessonPlayer({ lesson, accentColor, onDone, onBack }: Props) {
               initial={{ opacity: 0, scale: 0.9, x: -10 }}
               animate={{ opacity: 1, scale: 1, x: 0 }}
               exit={{ opacity: 0 }}
-              className="bg-white text-tama-ink font-bold rounded-3xl rounded-bl-none px-4 py-3 shadow-lg flex-1 text-[15px] leading-snug mb-6"
+              className="bg-white text-tama-ink font-bold rounded-3xl rounded-bl-none px-4 py-3 shadow-lg flex-1 text-base leading-snug mb-6"
             >
               {step.say}
             </motion.div>
@@ -90,7 +90,7 @@ export function P1LessonPlayer({ lesson, accentColor, onDone, onBack }: Props) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ delay: 0.15 }}
-            className="bg-white rounded-3xl shadow-2xl p-5 flex flex-col items-center gap-3 w-full max-w-sm"
+            className="bg-white rounded-3xl shadow-2xl p-5 flex flex-col items-center gap-3 w-full max-w-sm md:max-w-xl"
           >
             {step.zh && (
               <p className="text-4xl font-black text-tama-ink text-center" lang="zh">{step.zh}</p>
@@ -101,7 +101,7 @@ export function P1LessonPlayer({ lesson, accentColor, onDone, onBack }: Props) {
         </AnimatePresence>
       </div>
 
-      <div className="flex gap-3 max-w-sm mx-auto w-full flex-shrink-0">
+      <div className="flex gap-3 max-w-sm md:max-w-xl mx-auto w-full flex-shrink-0">
         <button
           onClick={() => speak()}
           className="bg-white text-tama-purple font-black px-4 py-4 rounded-2xl shadow-lg"

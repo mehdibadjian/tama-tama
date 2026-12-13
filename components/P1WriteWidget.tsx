@@ -177,7 +177,7 @@ export function P1WriteWidget({ write, phase, locked, onResult, onSkip }: Props)
         </svg>
         <div ref={hostRef} className="relative" style={{ width: SIZE, height: SIZE, margin: 4, opacity: locked ? 0.5 : 1 }} />
         {stage === 'watching' && phase === 'answering' && (
-          <span className="absolute top-2 left-2 bg-tama-purple text-white text-[11px] font-black px-2 py-1 rounded-full">
+          <span className="absolute top-2 left-2 bg-tama-purple text-white text-xs font-black px-2 py-1 rounded-full">
             👀 Watch Tama first
           </span>
         )}

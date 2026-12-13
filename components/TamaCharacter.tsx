@@ -41,7 +41,7 @@ export function TamaCharacter({
   return (
     <motion.div
       className={className}
-      style={{ width: size, height: size }}
+      style={{ width: `calc(${size}px * var(--ui-scale, 1))`, height: `calc(${size}px * var(--ui-scale, 1))` }}
       animate={bounce && mood === 'idle' ? { y: [0, -14, 0] } : body.animate}
       transition={bounce && mood === 'idle' ? { repeat: Infinity, duration: 2.2, ease: 'easeInOut' } : body.transition}
     >

@@ -44,7 +44,7 @@ function Bead({ color, delay, sz }: { color: string; delay: number; sz: string }
 function TenBlock({ color, delay }: { color: string; delay: number }) {
   return (
     <motion.div
-      className="w-8 h-8 rounded-lg flex items-center justify-center text-white font-black text-[10px] shadow border-2 border-white/40 leading-none"
+      className="w-8 h-8 rounded-lg flex items-center justify-center text-white font-black text-xs shadow border-2 border-white/40 leading-none"
       style={{ backgroundColor: color }}
       initial={{ scale: 0, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}

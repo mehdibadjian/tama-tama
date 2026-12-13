@@ -33,7 +33,11 @@ export const Emoji = memo(function Emoji({ emoji, size = 32, className = '' }: E
       height={size}
       draggable={false}
       className={`inline-block ${className}`}
-      style={{ verticalAlign: '-0.1em' }}
+      style={{
+        verticalAlign: '-0.1em',
+        width: `calc(${size}px * var(--ui-scale, 1))`,
+        height: `calc(${size}px * var(--ui-scale, 1))`,
+      }}
       // Fall back to native emoji if CDN image fails
       onError={e => {
         const t = e.currentTarget;
@@ -41,7 +45,7 @@ export const Emoji = memo(function Emoji({ emoji, size = 32, className = '' }: E
         t.style.display = 'none';
         const span = document.createElement('span');
         span.textContent = emoji;
-        span.style.fontSize = `${size}px`;
+        span.style.fontSize = `calc(${size}px * var(--ui-scale, 1))`;
         t.parentNode?.insertBefore(span, t);
       }}
     />
