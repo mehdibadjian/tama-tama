@@ -332,6 +332,11 @@ export function P1ActivityRunner({ track }: Props) {
       .filter(row => row.count > 0),
     [track, record, canListen],
   );
+  // Where to go next: the first topic, in syllabus order, that is new or not yet strong.
+  const nextTopic = topicRows.find(r => {
+    if (!r.stat || r.stat.seen === 0) return true;
+    return r.level === 1 && r.stat.firstTry / r.stat.seen < 0.8;
+  })?.topic ?? null;
 
   // ── Lesson ────────────────────────────────────────────────────────────────
   if (screen.name === 'lesson') {
@@ -439,7 +444,7 @@ export function P1ActivityRunner({ track }: Props) {
   if (screen.name === 'menu' || !run || !question) {
     return (
       <main className="min-h-screen bg-tama-blue p-6 pb-16">
-        <div className="max-w-sm mx-auto">
+        <div className="max-w-sm md:max-w-2xl mx-auto">
           <div className="flex items-center gap-3 mb-4">
             <button
               onClick={() => { stopP1Audio(); router.push('/p1-school'); }}
@@ -456,7 +461,9 @@ export function P1ActivityRunner({ track }: Props) {
           <div className="flex items-end gap-2 mb-4">
             <TamaCharacter size={100} uniform teacher mood={mood} className="flex-shrink-0" />
             <p className="bg-white text-tama-ink font-bold rounded-3xl rounded-bl-none px-4 py-3 shadow-lg text-sm mb-5">
-              Hello! I am Teacher Tama. Tap a topic and I will teach you, then you practise! 🍎
+              {nextTopic
+                ? `Hello! Let us start with ${nextTopic} — the one with ▶ Next. I will teach you, then you practise! 🍎`
+                : 'Wow, every topic is strong! Try a Mixed Challenge. 🍎'}
             </p>
           </div>
 
@@ -469,29 +476,36 @@ export function P1ActivityRunner({ track }: Props) {
             🎲 Mixed Challenge · {track.sessionSize} new questions
           </motion.button>
 
-          <div className="flex flex-col gap-2">
+          <div className="grid md:grid-cols-2 gap-2">
             {topicRows.map(({ topic, count, stat, level }, i) => {
               const pct = stat && stat.seen > 0 ? Math.round((stat.firstTry / stat.seen) * 100) : null;
+              const isNext = topic === nextTopic;
               return (
                 <motion.div
                   key={topic}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.04 }}
-                  className="bg-white rounded-2xl shadow flex items-center gap-2 pr-2"
+                  className={`bg-white rounded-2xl shadow flex items-center gap-2 pr-2 ${isNext ? 'ring-4 ring-amber-300' : ''}`}
                 >
-                  <button onClick={() => chooseTopic(topic)} className="flex-1 text-left px-4 py-3">
+                  <button onClick={() => chooseTopic(topic)} className="flex-1 text-left pl-3 pr-1 py-3 flex items-center gap-3 min-w-0">
+                    <Emoji emoji={track.topicIcons?.[topic] ?? '⭐'} size={30} className="flex-shrink-0" />
+                    <span className="min-w-0">
                     <p className="font-black text-tama-ink leading-tight">{topic}</p>
-                    <p className="text-[11px] font-bold text-tama-ink/50">
+                    <p className="text-xs font-bold text-tama-ink/50">
                       {pct === null ? `New · ${count} questions` : `${pct}% first try · ${count} questions`}
                     </p>
+                    </span>
                   </button>
-                  {level === 2 && (
-                    <span className="text-[11px] font-black px-2 py-1 rounded-full bg-amber-300 text-tama-ink">🚀 Challenge</span>
+                  {isNext && (
+                    <span className="text-xs font-black px-2 py-1 rounded-full bg-amber-300 text-tama-ink">▶ Next</span>
                   )}
-                  {pct !== null && level === 1 && (
+                  {level === 2 && (
+                    <span className="text-xs font-black px-2 py-1 rounded-full bg-amber-300 text-tama-ink">🚀 Challenge</span>
+                  )}
+                  {pct !== null && level === 1 && !isNext && (
                     <span
-                      className={`text-[11px] font-black px-2 py-1 rounded-full ${
+                      className={`text-xs font-black px-2 py-1 rounded-full ${
                         pct >= 80 ? 'bg-emerald-100 text-emerald-700' : pct >= 50 ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700'
                       }`}
                     >
@@ -547,24 +561,24 @@ export function P1ActivityRunner({ track }: Props) {
         />
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto pb-4">
+      <div className="flex-1 min-h-0 overflow-y-auto pb-4 flex flex-col">
         <AnimatePresence mode="wait">
           <motion.div
             key={widgetKey}
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="bg-white rounded-3xl shadow-2xl p-5 flex flex-col items-center gap-4"
+            className="bg-white rounded-3xl shadow-2xl p-5 md:p-8 flex flex-col items-center gap-4 w-full max-w-2xl mx-auto md:my-auto"
           >
             {isComeBack && (
               <span className="bg-amber-100 text-amber-700 text-xs font-black px-3 py-1 rounded-full">
                 🔁 Let us try this one again!
               </span>
             )}
-            <span className="text-[11px] font-black uppercase tracking-wide text-tama-ink/40">
+            <span className="text-xs font-black uppercase tracking-wide text-tama-ink/40">
               {question.topic}{question.level === 2 ? ' · 🚀 Challenge' : ''}
             </span>
-            <h2 className="text-xl font-black text-tama-ink text-center leading-snug">{question.prompt}</h2>
+            <h2 className="text-xl md:text-2xl font-black text-tama-ink text-center leading-snug">{question.prompt}</h2>
 
             <P1AudioButton parts={promptParts(question)} slowParts={promptParts(question, SLOW_RATE)} />
 
@@ -606,15 +620,15 @@ export function P1ActivityRunner({ track }: Props) {
         </AnimatePresence>
       </div>
 
-      <div className="flex items-end gap-2 max-w-sm mx-auto w-full flex-shrink-0">
-        <TamaCharacter key={`${mood}-${run.wrongTaps}-${run.phase}`} size={72} uniform teacher mood={mood} className="flex-shrink-0" />
+      <div className="flex items-end gap-2 max-w-sm md:max-w-2xl mx-auto w-full flex-shrink-0">
+        <TamaCharacter key={`${mood}-${run.wrongTaps}-${run.phase}`} size={88} uniform teacher mood={mood} className="flex-shrink-0" />
         <div className="flex-1 flex flex-col gap-2">
           {bubble && (
             <motion.p
               key={bubble}
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="bg-white text-tama-ink font-bold rounded-2xl rounded-bl-none px-3 py-2 shadow text-sm leading-snug"
+              className="bg-white text-tama-ink font-bold rounded-2xl rounded-bl-none px-3 py-2 shadow text-base leading-snug"
             >
               {bubble}
             </motion.p>

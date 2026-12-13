@@ -19,6 +19,20 @@
 :root {
   /* Force light mode — no dark theme in a kids' app */
   color-scheme: only light;
+  /* Pixel-sized art (Tama, emoji) grows with the text on bigger screens. */
+  --ui-scale: 1;
+}
+
+/* Tablets: the app is used on an iPad at arm's length by a 6-year-old, so
+   everything (rem-based text, spacing and widths) is drawn larger. */
+@media (min-width: 700px) and (min-height: 600px) {
+  html { font-size: 106.25%; }
+  :root { --ui-scale: 1.1; }
+}
+/* Portrait tablets have the height to go bigger still. */
+@media (min-width: 700px) and (min-height: 900px) {
+  html { font-size: 118.75%; }
+  :root { --ui-scale: 1.25; }
 }
 
 /* Firefox Android "Auto Dark Mode" applies a CSS filter even when color-scheme is set.

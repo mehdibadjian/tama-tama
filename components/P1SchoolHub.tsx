@@ -21,7 +21,7 @@ export function P1SchoolHub() {
 
   return (
     <main className="min-h-screen bg-tama-blue p-6 pb-20">
-      <div className="max-w-sm mx-auto">
+      <div className="max-w-sm md:max-w-2xl mx-auto">
         <div className="flex items-center gap-3 mb-5">
           <button
             onClick={() => router.push('/')}
@@ -76,14 +76,14 @@ export function P1SchoolHub() {
                 <Emoji emoji={track.icon} size={32} />
                 <div>
                   <p className="font-black leading-tight">{track.title}</p>
-                  <p className="text-white/80 text-[11px] font-semibold leading-tight mt-0.5">
+                  <p className="text-white/80 text-xs font-semibold leading-tight mt-0.5">
                     {track.description}
                   </p>
                 </div>
                 <div className="mt-auto flex items-center gap-1.5">
                   <Emoji emoji="⭐" size={14} />
-                  <span className="text-[11px] font-black">{p1StarBadge(record?.starsEarned ?? 0)}</span>
-                  <span className="text-white/80 text-[11px] font-black ml-auto">
+                  <span className="text-xs font-black">{p1StarBadge(record?.starsEarned ?? 0)}</span>
+                  <span className="text-white/80 text-xs font-black ml-auto">
                     {track.topics.length} topics
                   </span>
                 </div>

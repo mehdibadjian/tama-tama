@@ -82,7 +82,7 @@ export default function MathMapPage() {
                   {unlocked && (
                     <button
                       onClick={() => router.push(`/math/${lesson.id}/teach`)}
-                      className={`w-16 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold border-l-2 ${
+                      className={`w-16 flex flex-col items-center justify-center gap-0.5 text-xs font-bold border-l-2 ${
                         completed ? 'border-white/30 text-white' : 'border-tama-blue/15 text-tama-purple'
                       }`}
                       aria-label={`Learn ${lesson.title}`}

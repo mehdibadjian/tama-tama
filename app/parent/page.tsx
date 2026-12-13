@@ -1,11 +1,11 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
 import { LESSONS, VOCAB } from '@/lib/seed-data';
 import { DEFAULT_MATH_SETTINGS, loadMathSettings, saveMathSettings } from '@/lib/math-data';
 import type { MathSettings } from '@/lib/math-data';
 import { Emoji } from '@/components/Emoji';
+import { ParentGate } from '@/components/ParentGate';
 import { getProgress } from '@/lib/progress';
 import { P1_CURRICULUM_DATA } from '@/lib/p1-curriculum-data';
 import { p1ParentSummary } from '@/lib/p1-parent';
@@ -14,7 +14,6 @@ import { useP1Progress, usePetState } from '@/hooks/useP1Stores';
 import type { VocabItem, LessonProgress } from '@/lib/types';
 
 const CUSTOM_KEY = 'tama-tama-custom-vocab';
-const PIN = '1234';
 
 // A labelled row of pick-one difficulty buttons for the math settings.
 function OptionRow({
@@ -54,8 +53,6 @@ function OptionRow({
 export default function ParentPage() {
   const router = useRouter();
   const [unlocked, setUnlocked]     = useState(false);
-  const [pin, setPin]               = useState('');
-  const [pinError, setPinError]     = useState(false);
   const [progress, setProgress]     = useState<LessonProgress[]>([]);
   const [custom, setCustom]         = useState<VocabItem[]>([]);
   const [activeLesson, setActive]   = useState(1);
@@ -80,19 +77,6 @@ export default function ParentPage() {
       saveMathSettings(next);
       return next;
     });
-  }
-
-  function handleDigit(d: string) {
-    if (d === '⌫') { setPin(p => p.slice(0, -1)); return; }
-    const next = pin + d;
-    setPin(next);
-    if (next.length < 4) return;
-    if (next === PIN) {
-      setUnlocked(true);
-    } else {
-      setPinError(true);
-      setTimeout(() => { setPin(''); setPinError(false); }, 800);
-    }
   }
 
   function saveWord() {
@@ -120,54 +104,7 @@ export default function ParentPage() {
   }
 
   if (!unlocked) {
-    return (
-      <main className="min-h-screen bg-tama-blue flex flex-col items-center justify-center gap-5 p-8">
-        <button
-          onClick={() => router.push('/')}
-          className="self-start text-white text-2xl font-black"
-        >
-          ←
-        </button>
-        <h1 className="text-2xl font-black text-white">Parent Area</h1>
-        <p className="text-white/70 font-semibold">Enter your PIN</p>
-
-        <div className="flex gap-3 mb-1">
-          {[0, 1, 2, 3].map(i => (
-            <div
-              key={i}
-              className={`w-5 h-5 rounded-full border-2 border-white transition-colors ${
-                pin.length > i ? 'bg-tama-pink' : 'bg-transparent'
-              }`}
-            />
-          ))}
-        </div>
-
-        {pinError && (
-          <motion.p
-            initial={{ opacity: 0, x: -8 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="text-red-200 font-bold text-sm"
-          >
-            Wrong PIN — try again
-          </motion.p>
-        )}
-
-        <div className="grid grid-cols-3 gap-3 w-full max-w-[240px]">
-          {['1','2','3','4','5','6','7','8','9','','0','⌫'].map((d, i) => (
-            <button
-              key={i}
-              onClick={() => d ? handleDigit(d) : undefined}
-              className={`py-4 rounded-2xl text-xl font-black shadow transition-transform active:scale-95 ${
-                d ? 'bg-white text-tama-ink' : 'invisible'
-              }`}
-            >
-              {d}
-            </button>
-          ))}
-        </div>
-        <p className="text-white/40 text-xs mt-2">Default PIN: 1234</p>
-      </main>
-    );
+    return <ParentGate onUnlock={() => setUnlocked(true)} onBack={() => router.push('/')} />;
   }
 
   const lessonCustom = custom.filter(v => v.lessonId === activeLesson);
@@ -218,7 +155,7 @@ export default function ParentPage() {
                   <span className="text-tama-ink/40 text-xs font-semibold w-[80px] text-right">{row.lastPlayed}</span>
                 </div>
                 {row.recentAccuracy !== null && (
-                  <div className="pl-8 text-[11px] font-semibold text-tama-ink/60 leading-snug flex flex-col gap-0.5">
+                  <div className="pl-8 text-xs font-semibold text-tama-ink/60 leading-snug flex flex-col gap-0.5">
                     <span>
                       First-try accuracy (last {Math.min(row.plays, 5)} sessions): <b className="text-tama-ink">{row.recentAccuracy}%</b>
                       {row.wrongTapsPerQuestion !== null && row.wrongTapsPerQuestion >= 1 && (
@@ -232,7 +169,7 @@ export default function ParentPage() {
               </div>
             ))}
           </div>
-          <p className="text-tama-ink/35 text-[11px] font-semibold mt-3">
+          <p className="text-tama-ink/35 text-xs font-semibold mt-3">
             Stars and coins count only answers right on the first try. Every session draws new questions, so
             replaying does not repeat answers. Science is not listed on purpose — MOE Primary Science begins in P3.
           </p>

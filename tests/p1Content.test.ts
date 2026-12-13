@@ -65,6 +65,12 @@ describe('P1 content banks are complete and well-formed', () => {
     }
   });
 
+  test('every topic has a picture, for a child who cannot read its name yet', () => {
+    for (const t of P1_CURRICULUM_DATA) {
+      for (const topic of t.topics) expect(t.topicIcons?.[topic], `${t.id}: ${topic}`).toBeTruthy();
+    }
+  });
+
   test('every Mandarin prompt is introduced in English, for a child who does not speak Chinese at home', () => {
     for (const q of P1_CURRICULUM_DATA.flatMap(t => t.questions)) {
       if (q.audioLang !== 'zh-CN') continue;

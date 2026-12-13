@@ -18,6 +18,7 @@ import { PAL_LESSONS, PAL_QUESTIONS, PAL_TOPICS } from './p1-content/pal';
 export const P1_CURRICULUM_DATA: P1ActivityTrack[] = [
   {
     id: 'sg_p1_english',
+    topicIcons: {"Letter sounds": "🔤", "Blends & digraphs": "🧩", "Sight words": "👀", "Naming words & a / an": "🍎", "One and many": "🐟", "Pronouns": "🙋", "Action words & tense": "🏃", "Position words": "📦", "Capital letters & punctuation": "❗", "Joining words": "🔗", "Word meanings": "💡", "Reading for meaning": "📖"},
     subject: 'english',
     title: 'English Explorer',
     icon: '📘',
@@ -30,6 +31,7 @@ export const P1_CURRICULUM_DATA: P1ActivityTrack[] = [
   },
   {
     id: 'sg_p1_math',
+    topicIcons: {"Numbers to 100": "💯", "Number bonds": "🔵", "Adding & subtracting": "➕", "Word problems": "🧮", "Groups & sharing": "🍪", "Money": "🪙", "Length": "📏", "Telling time": "🕒", "Shapes & patterns": "🔺", "Picture graphs": "📊"},
     subject: 'mathematics',
     title: 'Math Champion',
     icon: '🔢',
@@ -42,6 +44,7 @@ export const P1_CURRICULUM_DATA: P1ActivityTrack[] = [
   },
   {
     id: 'sg_p1_chinese',
+    topicIcons: {"拼音 · 声调 Tones": "🎵", "拼音 · 声母韵母 Sounds": "🗣️", "看图识字 Characters": "🖼️", "数字 Numbers": "🔢", "家人 Family": "👨‍👩‍👧", "学校 School": "🏫", "反义词 Opposites": "↔️", "量词 Measure words": "🐱", "笔画 Strokes": "🖌️", "写一写 Writing": "✍️", "句子 Sentences": "💬", "说一说 Speaking": "🎤", "华文数学 Math in Chinese": "🧮"},
     subject: 'chinese',
     title: '华文小达人 (Mother Tongue)',
     titleChinese: '华文小达人',
@@ -55,6 +58,7 @@ export const P1_CURRICULUM_DATA: P1ActivityTrack[] = [
   },
   {
     id: 'sg_p1_pal',
+    topicIcons: {"Packing my bag": "🎒", "School routines": "🔔", "Good values": "🤝", "Feelings & friends": "😊", "Healthy habits": "🥦", "Staying safe": "🚸", "Our Singapore": "🇸🇬", "PAL: sports & arts": "🎨"},
     subject: 'pal_life',
     title: 'School Life, PAL & CCE',
     icon: '🎒',

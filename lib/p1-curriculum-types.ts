@@ -148,6 +148,8 @@ export interface P1ActivityTrack {
   /** The question bank. A session draws `sessionSize` items from it. */
   questions: P1QuestionItem[];
   sessionSize: number;
+  /** A picture for each topic, so a child who cannot read the name yet can still find it. */
+  topicIcons?: Record<string, string>;
 }
 
 /** One finished session, as the parent sees it. */

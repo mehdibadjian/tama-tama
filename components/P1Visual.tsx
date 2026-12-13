@@ -9,13 +9,15 @@ import { P1StrokeDemo } from '@/components/P1StrokeDemo';
 // clock, a picture graph, tens-and-ones blocks, shapes, lengths, or money.
 
 const PURPLE = '#A855F7';
+/** Pixel sizes grow with the tablet UI scale (see globals.css). */
+const px = (n: number) => `calc(${n}px * var(--ui-scale, 1))`;
 const INK = '#334155';
 
 function ShapeIcon({ name, size = 48 }: { name: P1ShapeName | '?'; size?: number }) {
   const s = size;
   const common = { fill: '#FDE68A', stroke: PURPLE, strokeWidth: 4 };
   return (
-    <svg width={s} height={s} viewBox="0 0 60 60" role="img" aria-label={name === '?' ? 'missing shape' : name}>
+    <svg style={{ width: px(s), height: px(s) }} viewBox="0 0 60 60" role="img" aria-label={name === '?' ? 'missing shape' : name}>
       {name === 'circle' && <circle cx={30} cy={30} r={24} {...common} />}
       {name === 'square' && <rect x={8} y={8} width={44} height={44} {...common} />}
       {name === 'rectangle' && <rect x={3} y={16} width={54} height={28} {...common} />}
@@ -99,7 +101,7 @@ export function MoneyPiece({ cents, scale = 1 }: { cents: number; scale?: number
     return (
       <div
         className="rounded-md border-2 border-black/15 shadow flex items-center justify-center font-black text-tama-ink"
-        style={{ width: 78 * scale, height: 40 * scale, backgroundColor: color, fontSize: 15 * scale }}
+        style={{ width: px(78 * scale), height: px(40 * scale), backgroundColor: color, fontSize: px(15 * scale) }}
       >
         {formatCents(cents).replace('.00', '')}
       </div>
@@ -116,7 +118,7 @@ export function MoneyPiece({ cents, scale = 1 }: { cents: number; scale?: number
   return (
     <div
       className="rounded-full flex items-center justify-center font-black text-tama-ink shadow-inner border-4"
-      style={{ width: v.size * scale, height: v.size * scale, backgroundColor: v.face, borderColor: v.ring, fontSize: v.size * 0.3 * scale }}
+      style={{ width: px(v.size * scale), height: px(v.size * scale), backgroundColor: v.face, borderColor: v.ring, fontSize: px(v.size * 0.3 * scale) }}
     >
       {formatCents(cents).replace('.00', '')}
     </div>
@@ -167,7 +169,7 @@ export function P1Visual({ visual }: { visual: Visual }) {
       return (
         <div className="flex gap-2 flex-wrap justify-center">
           {Array.from({ length: visual.groups }).map((_, g) => (
-            <div key={g} className="border-4 border-dashed border-tama-purple/30 rounded-2xl p-1.5 flex flex-wrap gap-0.5 max-w-[92px] justify-center">
+            <div key={g} className="border-4 border-dashed border-tama-purple/30 rounded-2xl p-1.5 flex flex-wrap gap-0.5 max-w-[5.75rem] justify-center">
               {Array.from({ length: visual.each }).map((__, i) => (
                 <Emoji key={i} emoji={visual.emoji} size={20} />
               ))}
@@ -186,7 +188,7 @@ export function P1Visual({ visual }: { visual: Visual }) {
       return (
         <div className="flex gap-1.5 flex-wrap justify-center">
           {visual.items.map((s, i) => (
-            <ShapeIcon key={i} name={s} size={visual.items.length > 5 ? 42 : 64} />
+            <ShapeIcon key={i} name={s} size={visual.items.length === 1 ? 110 : visual.items.length > 5 ? 42 : 64} />
           ))}
         </div>
       );
@@ -207,7 +209,7 @@ export function P1Visual({ visual }: { visual: Visual }) {
               </div>
             ))}
           </div>
-          <p className="text-center text-[11px] font-bold text-tama-ink/40 mt-2">Each picture stands for 1</p>
+          <p className="text-center text-xs font-bold text-tama-ink/40 mt-2">Each picture stands for 1</p>
         </div>
       );
 
