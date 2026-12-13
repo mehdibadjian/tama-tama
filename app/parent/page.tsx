@@ -209,17 +209,32 @@ export default function ParentPage() {
           </p>
           <div className="flex flex-col gap-2">
             {p1ParentSummary(p1Progress, P1_CURRICULUM_DATA, todayKey()).map(row => (
-              <div key={row.trackId} className="flex items-center gap-2 text-sm">
-                <Emoji emoji={row.icon} size={22} />
-                <span className="font-semibold text-tama-ink flex-1 leading-tight">{row.title}</span>
-                <span className="text-tama-ink/40 text-xs font-bold">{row.plays}× played</span>
-                <span className="text-xs font-black text-tama-purple whitespace-nowrap">{row.stars} / 3 ⭐</span>
-                <span className="text-tama-ink/40 text-xs font-semibold w-[92px] text-right">{row.lastPlayed}</span>
+              <div key={row.trackId} className="flex flex-col gap-1 border-b border-tama-ink/5 pb-2 last:border-b-0">
+                <div className="flex items-center gap-2 text-sm">
+                  <Emoji emoji={row.icon} size={22} />
+                  <span className="font-semibold text-tama-ink flex-1 leading-tight">{row.title}</span>
+                  <span className="text-tama-ink/40 text-xs font-bold">{row.plays}× played</span>
+                  <span className="text-xs font-black text-tama-purple whitespace-nowrap">{row.stars} / 3 ⭐</span>
+                  <span className="text-tama-ink/40 text-xs font-semibold w-[80px] text-right">{row.lastPlayed}</span>
+                </div>
+                {row.recentAccuracy !== null && (
+                  <div className="pl-8 text-[11px] font-semibold text-tama-ink/60 leading-snug flex flex-col gap-0.5">
+                    <span>
+                      First-try accuracy (last {Math.min(row.plays, 5)} sessions): <b className="text-tama-ink">{row.recentAccuracy}%</b>
+                      {row.wrongTapsPerQuestion !== null && row.wrongTapsPerQuestion >= 1 && (
+                        <span className="text-rose-600"> · many wrong taps ({row.wrongTapsPerQuestion}/question): may be guessing</span>
+                      )}
+                    </span>
+                    {row.weakTopics.length > 0 && <span>Needs practice: {row.weakTopics.slice(0, 3).join(', ')}</span>}
+                    {row.challengeTopics.length > 0 && <span className="text-amber-700">🚀 Challenge level: {row.challengeTopics.join(', ')}</span>}
+                  </div>
+                )}
               </div>
             ))}
           </div>
           <p className="text-tama-ink/35 text-[11px] font-semibold mt-3">
-            Science is not listed on purpose — MOE Primary Science begins in P3.
+            Stars and coins count only answers right on the first try. Every session draws new questions, so
+            replaying does not repeat answers. Science is not listed on purpose — MOE Primary Science begins in P3.
           </p>
         </section>
         {/* Math difficulty card */}

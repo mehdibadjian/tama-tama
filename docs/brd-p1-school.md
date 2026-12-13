@@ -8,7 +8,7 @@
 | Base | `main` @ `17a4793` |
 | Pull request | mehdibadjian/tama-tama#4 |
 | Status | Implemented on branch; **not merged**, not released |
-| Version | 1.0 — 25 Oct 2026 |
+| Version | 2.0 — 13 Dec 2026 (v1.0 — 25 Oct 2026) |
 | Owner | Feature author (assistant-written); product decisions rest with the repo owner |
 | Related | [`wiki-p1-school.md`](./wiki-p1-school.md) (how it works) · [`blueprint.md`](./blueprint.md) (whole-app plan) |
 
@@ -136,7 +136,7 @@ Each is written so a reviewer can check it by doing, not by reading code. All ar
 
 **Interaction**
 - FR-6 Every question is read aloud automatically on appearance and can be replayed from a visible 🔊 button.
-- FR-7 A wrong answer shakes the control and keeps everything the child has earned; the question stays open.
+- FR-7 *(v2)* A wrong answer shakes and crosses out the option, pauses briefly, and Tama re-reads the question slowly. After two misses the answer is shown and explained, and the question returns once at the end of the session.
 - FR-8 Coins and bag items respond to drag **and** to tap; a child who cannot drag is never blocked.
 - FR-9 A dropped item counts as delivered when its centre lands on the target, padded 24px outward.
 - FR-10 The bag shows a live `n / 4` counter and rejects decoys with an explanation.
@@ -144,7 +144,7 @@ Each is written so a reviewer can check it by doing, not by reading code. All ar
 - FR-12 Reset is always available before payment.
 
 **Progress and rewards**
-- FR-13 Finishing a track awards ≥1 star, never zero; three stars require no retries.
+- FR-13 *(v2)* Stars come from first-try accuracy only; a session finished by guessing earns 0 stars. Coins = stars, capped at 3 per track per day. Nothing is ever subtracted.
 - FR-14 Completion applies the pet deltas and persists them plus the play count and best stars.
 - FR-15 A streak increments across consecutive local days and resets after a skipped day.
 - FR-16 Reward application is not double-granted on a React re-render.
@@ -260,3 +260,26 @@ Recorded so nobody has to rediscover them.
 ## 12. Approval
 
 Implementation is complete on `claude/p1-readiness-hub` and open as PR #4 against `main`. Product acceptance, the curriculum review in §9 item 6, and the reward-model decision in §11 item 1 rest with the repo owner. Nothing in §3 has been measured, and no claim in this document should be read as user-validated until it has.
+
+---
+
+## 13. v2 Changes (13 Dec 2026)
+
+Triggered by a parent report: the child finished every track by guessing and memorised answers by replaying.
+
+| Requirement | Change |
+|---|---|
+| FR-21 | Options reshuffle on every play; no answer position is stable. |
+| FR-22 | Each session draws from a question bank, never-seen first; a track cycles its whole bank before repeating. Three plays in a day are three different sets (tested). |
+| FR-23 | Two tries, then reveal + explanation + one re-ask at the end. 1.2 s pause after a miss. |
+| FR-24 | Stars from first-try accuracy; coins capped per track per day (replaces v1 FR-13). |
+| FR-25 | Teacher Tama lessons for every topic; spoken, with pictures, replayable slowly. |
+| FR-26 | Per-topic adaptive level: challenge (P1 stretch / P2 preview) unlocks at ≥85% recent first-try accuracy. |
+| FR-27 | Chinese writing (stroke-order quiz) and speaking (zh-CN speech recognition), plus 华文数学. |
+| FR-28 | Parent view shows first-try accuracy, a guessing flag, weak topics and challenge topics. |
+| FR-29 | Singapore $2/$5/$10 are notes; P1 money keeps cents (≤$1) and dollars separate. |
+
+Risk updates: **R-7** (content depth) is largely closed: ~840 questions across 43 topics (92 of them challenge level). **R-1**
+(curriculum accuracy) is narrowed but still open: Chinese characters match MOE's official 欢乐伙伴2.0 list;
+Math and English follow the syllabus structure but still need a teacher's review. **R-2** reward saturation is
+eased because coins and stat gains now track accuracy and are capped daily.

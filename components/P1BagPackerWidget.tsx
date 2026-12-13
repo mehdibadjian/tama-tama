@@ -2,61 +2,59 @@
 import { useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { BagPackerPayload } from '@/lib/p1-curriculum-types';
-import { bagShelfItems, isBagItemValid } from '@/lib/p1-curriculum-logic';
+import type { RunPhase } from '@/lib/p1-session';
+import { bagShelfItems, isAnswerCorrect } from '@/lib/p1-curriculum-logic';
+import { BAG_ITEM_EMOJI as ITEM_EMOJI } from '@/lib/p1-bag-items';
 import { P1Draggable } from '@/components/P1Draggable';
 import { Emoji } from '@/components/Emoji';
 import { playChime, playRetry } from '@/lib/sfx';
 
 interface Props {
   bag: BagPackerPayload;
+  phase: RunPhase;
   locked: boolean;
   onResult: (correct: boolean) => void;
 }
 
-// Kid-readable picture for each timetable / shelf item.
-const ITEM_EMOJI: Record<string, string> = {
-  'English Workbook': '📕',
-  'Math Textbook': '📘',
-  'Pencil Case': '✏️',
-  'Water Bottle': '🥤',
-  'Video Game Console': '🎮',
-  'Pajamas': '🩱',
-  'Giant Pillow': '🛏️',
-};
-
-/** PAL: read the timetable, pack the bag, leave the silly things at home. */
-export function P1BagPackerWidget({ bag, locked, onResult }: Props) {
+/**
+ * PAL: read the timetable, pack the bag, leave the silly things at home.
+ * Anything can go in the bag; it is only checked when the child closes it, so
+ * tapping every item to see which one "bounces" no longer gives the answer away.
+ */
+export function P1BagPackerWidget({ bag, phase, locked, onResult }: Props) {
   const shelf = useMemo(() => bagShelfItems(bag), [bag]);
   const [packed, setPacked] = useState<string[]>([]);
-  const [rejected, setRejected] = useState<string | null>(null);
-  const [checked, setChecked] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
   const [carrying, setCarrying] = useState(false);
   const bagRef = useRef<HTMLDivElement>(null);
 
   const needed = bag.validItems.length;
+  const done = phase !== 'answering';
+  const frozen = locked || done;
 
   function tap(item: string) {
-    if (locked || checked) return;
-    if (packed.includes(item)) {
-      setPacked(p => p.filter(x => x !== item));
-      return;
-    }
-    if (!isBagItemValid(item, bag)) {
-      setRejected(item);
-      playRetry();
-      onResult(false);
-      return;
-    }
-    setPacked(p => [...p, item]);
-    setRejected(null);
+    if (frozen) return;
+    setFeedback(null);
+    setPacked(p => (p.includes(item) ? p.filter(x => x !== item) : [...p, item]));
   }
 
   function checkBag() {
-    if (checked) return;
-    const correct = packed.length === needed; // only valid items can ever be packed
-    setChecked(correct);
-    if (correct) playChime();
-    else playRetry();
+    if (frozen || packed.length === 0) return;
+    const fakeQuestion = { id: 'bag', type: 'school_bag_packer' as const, topic: '', prompt: '', payload: { bagPacker: bag } };
+    const correct = isAnswerCorrect(fakeQuestion, packed);
+    if (correct) {
+      playChime();
+      setFeedback(null);
+    } else {
+      playRetry();
+      const extra = packed.filter(i => !bag.validItems.includes(i)).length;
+      const missing = bag.validItems.filter(i => !packed.includes(i)).length;
+      setFeedback(
+        extra > 0
+          ? `Something in your bag is not needed today. Check the timetable again!`
+          : `You still need ${missing} more thing${missing === 1 ? '' : 's'}.`,
+      );
+    }
     onResult(correct);
   }
 
@@ -104,28 +102,26 @@ export function P1BagPackerWidget({ bag, locked, onResult }: Props) {
         {shelf.map(item => {
           const isPacked = packed.includes(item);
           return (
-            <motion.div
-              key={item}
-              animate={rejected === item ? { x: [-8, 8, -6, 6, 0] } : {}}
-              onAnimationComplete={() => { if (rejected === item) setRejected(null); }}
-            >
+            <div key={item}>
               <P1Draggable
                 targetRef={bagRef}
                 onDrop={() => tap(item)}
                 onTap={() => tap(item)}
                 onCarryChange={setCarrying}
-                disabled={locked || checked}
+                disabled={frozen}
                 className={`w-full flex items-center gap-2 rounded-2xl px-3 py-3 shadow border-4 text-left transition-colors ${
-                  isPacked
-                    ? 'bg-tama-purple text-white border-tama-purple'
-                    : 'bg-white text-tama-ink border-transparent'
-                } disabled:opacity-50`}
+                  phase === 'revealed' && bag.validItems.includes(item)
+                    ? 'bg-amber-100 text-tama-ink border-amber-400'
+                    : isPacked
+                      ? 'bg-tama-purple text-white border-tama-purple'
+                      : 'bg-white text-tama-ink border-transparent'
+                } disabled:opacity-60`}
                 ariaLabel={`${item} — drag into the bag or tap`}
               >
                 <Emoji emoji={ITEM_EMOJI[item] ?? '🎒'} size={26} />
                 <span className="text-sm font-black leading-tight">{item}</span>
               </P1Draggable>
-            </motion.div>
+            </div>
           );
         })}
       </div>
@@ -134,16 +130,19 @@ export function P1BagPackerWidget({ bag, locked, onResult }: Props) {
 
       <motion.button
         onClick={checkBag}
-        disabled={checked || locked || packed.length === 0}
+        disabled={frozen || packed.length === 0}
         className="bg-tama-pink text-white font-black px-6 py-3 rounded-2xl shadow text-lg disabled:opacity-40"
         whileTap={{ scale: 0.93 }}
       >
-        {checked ? '✓ Bag Packed!' : 'Close My Bag'}
+        {phase === 'solved' ? '✓ Bag Packed!' : 'Close My Bag'}
       </motion.button>
 
-      {rejected && (
-        <p className="text-tama-ink/50 text-sm font-bold">
-          {rejected} stays at home — that is not for school! 😄
+      {feedback && phase === 'answering' && (
+        <p className="text-tama-ink/60 text-sm font-bold text-center">{feedback}</p>
+      )}
+      {phase === 'revealed' && (
+        <p className="bg-amber-100 text-tama-ink text-sm font-bold rounded-2xl px-4 py-3 text-center">
+          For {bag.targetSubjects.join(' and ')} you need: {bag.validItems.join(', ')}. We will pack again soon!
         </p>
       )}
     </div>

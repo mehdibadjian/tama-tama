@@ -84,7 +84,7 @@ export function P1SchoolHub() {
                   <Emoji emoji="⭐" size={14} />
                   <span className="text-[11px] font-black">{p1StarBadge(record?.starsEarned ?? 0)}</span>
                   <span className="text-white/80 text-[11px] font-black ml-auto">
-                    {track.questions.length} questions
+                    {track.topics.length} topics
                   </span>
                 </div>
               </motion.button>

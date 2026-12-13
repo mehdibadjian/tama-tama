@@ -262,7 +262,8 @@ export default function MathQuizPage() {
   const [choices,  setChoices]  = useState<number[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [state,    setState]    = useState<State>('idle');
-  const [score,    setScore]    = useState(0);
+  const [score,    setScore]    = useState(0);   // first-try answers only
+  const [missed,   setMissed]   = useState(false); // current problem already had a wrong tap
   const [done,     setDone]     = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -272,6 +273,7 @@ export default function MathQuizPage() {
     setChoices(buildChoices(p.answer));
     setSelected(null);
     setState('idle');
+    setMissed(false);
     const opWord = p.op === '+' ? 'plus' : p.op === '-' ? 'minus' : p.op === '×' ? 'times' : 'divided by';
     const prompt = `What is ${p.a} ${opWord} ${p.b}?`;
     timer.current = setTimeout(() => speakEnglish(prompt), 400);
@@ -294,7 +296,8 @@ export default function MathQuizPage() {
 
     if (val === p.answer) {
       setState('correct');
-      setScore(s => s + 1);
+      // Tapping every choice until one is right must not earn full marks.
+      if (!missed) setScore(s => s + 1);
       if (p.rhyme) speakMandarin(p.rhyme);
       timer.current = setTimeout(() => {
         const remaining = queue.slice(1);
@@ -303,7 +306,10 @@ export default function MathQuizPage() {
       }, 1200);
     } else {
       setState('wrong');
-      timer.current = setTimeout(() => { setSelected(null); setState('idle'); }, 750);
+      setMissed(true);
+      // Fresh positions for the second look, so position-guessing doesn't help.
+      setChoices(c => shuffle(c));
+      timer.current = setTimeout(() => { setSelected(null); setState('idle'); }, 1200);
     }
   }
 
@@ -330,7 +336,7 @@ export default function MathQuizPage() {
       <main className="min-h-screen flex flex-col items-center justify-center gap-6 p-8" style={{ background: '#7DD3FC' }}>
         <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', bounce: 0.6 }}><Emoji emoji="🎉" size={80} /></motion.div>
         <h2 className="text-3xl font-black text-white text-center">Brilliant!</h2>
-        <p className="text-white/70 font-semibold">{score}/{problems.length} correct</p>
+        <p className="text-white/70 font-semibold">{score}/{problems.length} right on the first try</p>
         <div className="flex gap-1">
           {[1, 2, 3].map(i => (
             <motion.span key={i} initial={{ scale: 0, y: 20 }} animate={{ scale: 1, y: 0 }} transition={{ delay: i * 0.15, type: 'spring' }}>

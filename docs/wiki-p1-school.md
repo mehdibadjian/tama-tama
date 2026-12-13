@@ -6,6 +6,60 @@ For the *why* (problem, users, requirements, risks) see [`brd-p1-school.md`](./b
 
 ---
 
+> **v2 (Dec 2026) supersedes §3–§6 below.** The fixed 14-question timetable, "finish = at least 1 star"
+> scoring and flat +5 coin reward described in those sections were replaced. See **§0** for how it works now.
+
+## 0. v2 — Learning, not guessing
+
+**Why.** A parent reported their child finished every track by tapping options until one was right, then
+replaying with "Again" until the fixed answers were memorised. Four shortcuts made that work: answers sat in a
+fixed position (7 of 9 multiple-choice answers were option 2), wrong taps cost nothing, finishing always paid
+full rewards, and every replay was the same questions in the same order.
+
+**How a session works now** (`lib/p1-session.ts`, all pure and unit-tested in `tests/p1Session.test.ts`):
+
+| Rule | Closes |
+|---|---|
+| Options (and number-bond choices) are reshuffled every time a question is played | "the answer is always the 2nd card" |
+| A session draws `sessionSize` questions from a bank, balanced across topics, **never-seen first**; a track cycles its whole bank before anything repeats, oldest-seen first | memorising the sequence on replay |
+| Two tries per question; a wrong card is crossed out; after the 2nd miss Teacher Tama shows and explains the answer, and the question comes back once at the end, reshuffled | tapping every option |
+| A 1.2 s pause after each miss, while Tama re-reads the question slowly | rapid-fire tapping |
+| Stars = first-try accuracy (≥90% ★★★, ≥70% ★★, ≥50% ★, else 0) | finishing = winning |
+| 1 Star Coin per star, max 3 per track per day | replay farming |
+| Coin tray hides the running total; bag packer judges only on "Close My Bag" | the widget doing the counting / bouncing decoys |
+
+The legacy `/math/[id]/quiz` and `/lesson/[id]/match` pages also score first-try answers only now.
+
+**Teacher Tama.** Each track opens on a topic menu. The first time a topic is chosen, Tama (glasses, pointer,
+talking mouth) teaches a short spoken lesson with pictures (`P1LessonPlayer`, lessons live next to the
+questions in `lib/p1-content/*`). During practice she cheers, nudges, re-reads slowly after a miss, and
+explains after a reveal. 🐢 replays any line slowly. After a session the weakest topic is offered as a re-lesson.
+
+**Adaptive level.** Every question is level 1 (P1 core) or level 2 (P1 stretch / P2 preview). A topic
+unlocks level 2 when ≥85% of its last 6–10 answers were right first time (`topicLevel`); challenge questions
+are then drawn first for that topic. Dropping below falls back to level 1.
+
+**Content banks** (`lib/p1-content/`, assembled in `lib/p1-curriculum-data.ts`):
+
+| Track | Topics | Notes |
+|---|---|---|
+| English | 12 — letter sounds, blends & digraphs, sight words, a/an & nouns, plurals, pronouns, verbs & tense, position words, punctuation, joining words, word meanings, reading | ~160 authored items |
+| Math | 10 — MOE 2021 P1 strands: numbers to 100, bonds, add/sub, word problems, groups & sharing (≤40), money (cents ≤$1, dollars ≤$100 separate), length (non-standard units), time, 2D shapes & patterns, picture graphs | ~300 generated from fixed seeds (stable ids), incl. P2-preview challenge |
+| Chinese | 13 — tones, 声母/韵母, 看图识字, numbers, family, school, 反义词, 量词, 笔画, **写一写** (hanzi-writer stroke quiz), 句子, **说一说** (zh-CN speech recognition), **华文数学** | characters from MOE《欢乐伙伴2.0》一上/一下 生字表 |
+| School Life, PAL & CCE | 8 — packing my bag, routines, values (R3ICH), feelings & friends, healthy habits (My Healthy Plate), staying safe, Our Singapore, PAL | ~100 authored items |
+
+Money is now real Singapore money: coins 5¢–$1, **notes** $2/$5/$10 (there is no $2 coin).
+Speaking questions are only drawn on browsers that expose `SpeechRecognition`; a recogniser hiccup is never
+counted as a wrong answer.
+
+**Parent view.** `/parent` shows first-try accuracy over the last 5 sessions, a "may be guessing" flag when
+wrong taps average ≥1 per question, the weakest topics, and which topics have reached challenge level.
+
+**Curriculum honesty.** The Chinese characters are checked against MOE's official 生字表. Math and English
+follow the MOE 2021 Mathematics and 2020 EL (STELLAR) syllabus structure from memory and school briefings;
+the official syllabus PDFs were not retrievable when this was written, and no teacher has reviewed the items.
+
+
 ## 1. At a Glance
 
 | | |

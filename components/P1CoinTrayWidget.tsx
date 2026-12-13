@@ -2,47 +2,27 @@
 import { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { MoneyCanteenPayload } from '@/lib/p1-curriculum-types';
-import { coinsTotal, formatCents, judgePayment } from '@/lib/p1-curriculum-logic';
+import type { RunPhase } from '@/lib/p1-session';
+import { coinsTotal, formatCents, judgePayment, oneWayToPay } from '@/lib/p1-curriculum-logic';
 import { P1Draggable } from '@/components/P1Draggable';
 import { Emoji } from '@/components/Emoji';
+import { MoneyPiece } from '@/components/P1Visual';
 import { playChime, playRetry } from '@/lib/sfx';
 
 interface Props {
   order: MoneyCanteenPayload;
   visual?: string;
+  phase: RunPhase;
   locked: boolean;
   onResult: (correct: boolean) => void;
 }
 
-const VISUALS: Record<number, { label: string; size: number; face: string; ring: string }> = {
-  5:   { label: '5¢',  size: 44, face: '#D98C5F', ring: '#A9663C' }, // bronze
-  10:  { label: '10¢', size: 50, face: '#D6DBE0', ring: '#9AA5B1' }, // cupro-nickel
-  20:  { label: '20¢', size: 56, face: '#CBD3DA', ring: '#8D99A6' },
-  50:  { label: '50¢', size: 62, face: '#C2CCD6', ring: '#83919F' },
-  100: { label: '$1',  size: 66, face: '#E8C87A', ring: '#B7C0C9' }, // bimetallic: brass core
-  200: { label: '$2',  size: 70, face: '#F0D48A', ring: '#C9A227' },
-};
-
-function CoinFace({ cent, dimmed }: { cent: number; dimmed?: boolean }) {
-  const v = VISUALS[cent] ?? { label: `${cent}¢`, size: 52, face: '#D6DBE0', ring: '#9AA5B1' };
-  return (
-    <div
-      className={`rounded-full flex items-center justify-center font-black text-tama-ink shadow-inner border-4 ${dimmed ? 'opacity-30' : ''}`}
-      style={{
-        width: v.size,
-        height: v.size,
-        backgroundColor: v.face,
-        borderColor: v.ring,
-        fontSize: v.size * 0.3,
-      }}
-    >
-      {v.label}
-    </div>
-  );
-}
-
-/** Canteen counter: tap coins onto the tray, then pay the uncle or auntie. */
-export function P1CoinTrayWidget({ order, visual = '🍽️', locked, onResult }: Props) {
+/**
+ * Canteen / shop counter: put coins and notes on the tray, then pay. The
+ * running total is hidden until the child pays — counting the money is the
+ * skill, so the widget must not do it for them.
+ */
+export function P1CoinTrayWidget({ order, visual = '🍽️', phase, locked, onResult }: Props) {
   const [tray, setTray] = useState<number[]>([]);
   const [verdict, setVerdict] = useState<'exact' | 'short' | 'over' | null>(null);
   const [shaking, setShaking] = useState(false);
@@ -50,26 +30,32 @@ export function P1CoinTrayWidget({ order, visual = '🍽️', locked, onResult }
   const trayRef = useRef<HTMLDivElement>(null);
 
   const paid = coinsTotal(tray);
+  const done = phase !== 'answering';
+  const frozen = locked || done;
+  const solution = phase === 'revealed' ? oneWayToPay(order.itemPriceCents, order.availableCoins) : null;
 
   function addCoin(cent: number) {
-    if (locked || verdict === 'exact') return;
+    if (frozen) return;
     setTray(t => [...t, cent]);
     setVerdict(null);
   }
 
   function removeCoin(index: number) {
-    if (locked || verdict === 'exact') return;
+    if (frozen) return;
     setTray(t => t.filter((_, i) => i !== index));
     setVerdict(null);
   }
 
   function pay() {
-    if (locked || verdict === 'exact') return;
+    if (frozen || tray.length === 0) return;
     const result = judgePayment(paid, order.itemPriceCents);
     setVerdict(result);
-    if (result !== 'exact') setShaking(true);
-    if (result === 'exact') playChime();
-    else playRetry();
+    if (result === 'exact') {
+      playChime();
+    } else {
+      setShaking(true);
+      playRetry();
+    }
     onResult(result === 'exact');
   }
 
@@ -80,7 +66,7 @@ export function P1CoinTrayWidget({ order, visual = '🍽️', locked, onResult }
         <Emoji emoji={visual} size={30} />
         <div>
           <p className="font-black text-tama-ink leading-tight">{order.itemName}</p>
-          <p className="text-tama-ink/60 text-xs font-bold">Target: {formatCents(order.itemPriceCents)}</p>
+          <p className="text-tama-ink font-black text-lg leading-tight">{formatCents(order.itemPriceCents)}</p>
         </div>
       </div>
 
@@ -93,7 +79,7 @@ export function P1CoinTrayWidget({ order, visual = '🍽️', locked, onResult }
         onAnimationComplete={() => setShaking(false)}
       >
         {tray.length === 0 && (
-          <span className="text-tama-ink/30 text-sm font-bold">Tray is empty — drag coins here, or tap them</span>
+          <span className="text-tama-ink/30 text-sm font-bold">Tray is empty — drag money here, or tap it</span>
         )}
         {tray.map((cent, i) => (
           <motion.button
@@ -104,23 +90,20 @@ export function P1CoinTrayWidget({ order, visual = '🍽️', locked, onResult }
             whileTap={{ scale: 0.85 }}
             aria-label={`Remove ${formatCents(cent)} from tray`}
           >
-            <div style={{ width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', transform: 'scale(0.62)' }}>
-              <CoinFace cent={cent} />
-            </div>
+            <MoneyPiece cents={cent} scale={0.62} />
           </motion.button>
         ))}
       </motion.div>
 
-      <div className="flex items-center gap-2 text-lg font-black text-tama-ink">
-        <span>Current: {formatCents(paid)}</span>
-        <span className="text-tama-ink/30">/</span>
-        <span className={paid === order.itemPriceCents ? 'text-tama-purple' : 'text-tama-ink/50'}>
-          {formatCents(order.itemPriceCents)}
-        </span>
-      </div>
+      <p className="text-tama-ink/60 text-sm font-bold text-center">
+        {verdict === 'short' && `You put ${formatCents(paid)}. That is not enough — add more.`}
+        {verdict === 'over' && `You put ${formatCents(paid)}. That is too much — tap one to take it back.`}
+        {verdict === 'exact' && <span className="text-tama-purple font-black">Thank you! Exactly {formatCents(order.itemPriceCents)}! 🎉</span>}
+        {verdict === null && !done && 'Count your money carefully, then pay.'}
+      </p>
 
-      {/* Coin purse */}
-      <div className="flex gap-2 flex-wrap justify-center">
+      {/* Purse */}
+      <div className="flex gap-2 flex-wrap justify-center items-center">
         {order.availableCoins.map(cent => (
           <P1Draggable
             key={cent}
@@ -128,11 +111,11 @@ export function P1CoinTrayWidget({ order, visual = '🍽️', locked, onResult }
             onDrop={() => addCoin(cent)}
             onTap={() => addCoin(cent)}
             onCarryChange={setCarrying}
-            disabled={locked || verdict === 'exact'}
+            disabled={frozen}
             className="disabled:opacity-40"
             ariaLabel={`Add ${formatCents(cent)} — drag onto the tray or tap`}
           >
-            <CoinFace cent={cent} />
+            <MoneyPiece cents={cent} />
           </P1Draggable>
         ))}
       </div>
@@ -140,29 +123,35 @@ export function P1CoinTrayWidget({ order, visual = '🍽️', locked, onResult }
       <div className="flex gap-3">
         <button
           onClick={() => { setTray([]); setVerdict(null); }}
-          disabled={locked || verdict === 'exact' || tray.length === 0}
+          disabled={frozen || tray.length === 0}
           className="bg-white text-tama-ink/60 font-black px-4 py-2.5 rounded-2xl shadow disabled:opacity-40"
         >
           ↺ Reset Tray
         </button>
         <motion.button
           onClick={pay}
-          disabled={locked || verdict === 'exact' || tray.length === 0}
+          disabled={frozen || tray.length === 0}
           className="bg-tama-pink text-white font-black px-5 py-2.5 rounded-2xl shadow disabled:opacity-40"
           whileTap={{ scale: 0.93 }}
         >
-          {verdict === 'exact' ? '✓ Paid!' : 'Pay Uncle / Auntie'}
+          {phase === 'solved' ? '✓ Paid!' : 'Pay Uncle / Auntie'}
         </motion.button>
       </div>
 
-      {verdict === 'short' && (
-        <p className="text-tama-ink/50 text-sm font-bold">Not enough yet — add a few more coins!</p>
-      )}
-      {verdict === 'over' && (
-        <p className="text-tama-ink/50 text-sm font-bold">That is too much — tap a coin to take it back.</p>
-      )}
-      {verdict === 'exact' && (
-        <p className="text-tama-purple text-sm font-black">Thank you! Exactly {formatCents(order.itemPriceCents)}! 🎉</p>
+      {solution && (
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="bg-amber-100 rounded-2xl px-4 py-3 flex flex-col items-center gap-2"
+        >
+          <p className="text-sm font-black text-tama-ink">One way to pay {formatCents(order.itemPriceCents)}:</p>
+          <div className="flex gap-1.5 flex-wrap justify-center items-center">
+            {solution.map((c, i) => (
+              <MoneyPiece key={i} cents={c} scale={0.6} />
+            ))}
+          </div>
+          <p className="text-xs font-bold text-tama-ink/60">Start with the biggest one that fits. We will try this again soon!</p>
+        </motion.div>
       )}
     </div>
   );
