@@ -11,6 +11,9 @@ import { P1_CURRICULUM_DATA } from '@/lib/p1-curriculum-data';
 import { p1ParentSummary } from '@/lib/p1-parent';
 import { todayKey } from '@/lib/p1-progress';
 import { useP1Progress, usePetState } from '@/hooks/useP1Stores';
+import { useWardrobe } from '@/hooks/useGamification';
+import { CLAY_ACCESSORIES } from '@/lib/gamification-catalog';
+import { DAILY_GAME_COIN_CAP, ensureDailyReset, stageForXp } from '@/lib/gamification-logic';
 import type { VocabItem, LessonProgress } from '@/lib/types';
 
 const CUSTOM_KEY = 'tama-tama-custom-vocab';
@@ -61,6 +64,9 @@ export default function ParentPage() {
   const [mathSettings, setMathSettings] = useState<MathSettings>(DEFAULT_MATH_SETTINGS);
   const p1Progress = useP1Progress();
   const pet = usePetState();
+  const rawWardrobe = useWardrobe();
+  const wardrobe = ensureDailyReset(rawWardrobe, todayKey());
+  const stageInfo = stageForXp(wardrobe.xp);
 
   useEffect(() => {
     setProgress(getProgress());
@@ -174,6 +180,52 @@ export default function ParentPage() {
             replaying does not repeat answers. Science is not listed on purpose — MOE Primary Science begins in P3.
           </p>
         </section>
+
+        {/* Tama Clay World & Free Games */}
+        <section className="bg-white rounded-2xl p-5 mb-5 shadow-lg">
+          <h2 className="font-black text-tama-ink text-lg mb-1">Tama Clay World &amp; Free Games</h2>
+          <p className="text-tama-ink/50 text-xs font-semibold mb-3">
+            {stageInfo.stage.emoji} {stageInfo.stage.name} (Lv.{stageInfo.stage.level} · {wardrobe.xp} XP) · 🪙 {pet.starCoins} Star Coins
+          </p>
+          <div className="grid grid-cols-2 gap-2.5 text-sm mb-3">
+            <div className="bg-tama-blue/10 rounded-xl p-3">
+              <p className="text-tama-ink/55 text-xs font-bold">Accessories Unlocked</p>
+              <p className="font-black text-tama-ink text-base">
+                {wardrobe.unlockedAccessories.length} / {CLAY_ACCESSORIES.length}
+              </p>
+            </div>
+            <div className="bg-tama-blue/10 rounded-xl p-3">
+              <p className="text-tama-ink/55 text-xs font-bold">Daily Quests Today</p>
+              <p className="font-black text-tama-ink text-base">
+                {[wardrobe.dailyQuests.learn, wardrobe.dailyQuests.care, wardrobe.dailyQuests.play].filter(Boolean).length} / 3
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-col gap-1.5 text-sm border-t border-tama-ink/5 pt-3">
+            <div className="flex items-center gap-2">
+              <Emoji emoji="🐸" size={20} />
+              <span className="font-semibold text-tama-ink flex-1">Tama Pad Hop</span>
+              <span className="text-xs font-bold text-tama-ink/55">{wardrobe.gameStats.padHopPlays}× played</span>
+              <span className="text-xs font-black text-emerald-700 w-20 text-right">{wardrobe.gameStats.padHopBest} best rows</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Emoji emoji="⛷️" size={20} />
+              <span className="font-semibold text-tama-ink flex-1">Clay Snow Slide</span>
+              <span className="text-xs font-bold text-tama-ink/55">{wardrobe.gameStats.snowSlidePlays}× played</span>
+              <span className="text-xs font-black text-sky-700 w-20 text-right">{wardrobe.gameStats.snowSlideBest} best pts</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Emoji emoji="🎨" size={20} />
+              <span className="font-semibold text-tama-ink flex-1">Clay Doodle Buddy</span>
+              <span className="text-xs font-black text-orange-700 text-right">{wardrobe.gameStats.doodlesCreated} sculpted</span>
+            </div>
+          </div>
+          <p className="text-tama-ink/40 text-xs font-semibold mt-3">
+            All three clay games are 100% free with no paywalls. Game bonus Star Coins are capped at {DAILY_GAME_COIN_CAP}/day
+            (today: {wardrobe.dailyGameCoins}/{DAILY_GAME_COIN_CAP}) so learning stays the main way to earn coins.
+          </p>
+        </section>
+
         {/* Math difficulty card */}
         <section className="bg-white rounded-2xl p-5 mb-5 shadow-lg">
           <h2 className="font-black text-tama-ink text-lg mb-1">Math Difficulty</h2>
