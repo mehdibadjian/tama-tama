@@ -4,7 +4,7 @@
 //   public files     → cache-first (images, fonts, manifest)
 //   pages/API        → network-first, fall back to cache
 
-const CACHE = 'tama-tama-v1';
+const CACHE = 'tama-tama-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 

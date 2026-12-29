@@ -63,3 +63,52 @@ body {
   background: #7DD3FC;
   overflow-x: hidden;
 }
+
+/* Tactile pressed-clay surfaces matching the 3D claymation tabletop look */
+.clay-btn {
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.42),
+    0 6px 0 rgba(51, 65, 85, 0.22),
+    0 10px 20px rgba(51, 65, 85, 0.14);
+  transition: transform 110ms ease, box-shadow 110ms ease, filter 110ms ease;
+}
+
+.clay-btn:hover:not(:disabled) {
+  filter: brightness(1.03);
+}
+
+.clay-btn:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.32),
+    0 2px 0 rgba(51, 65, 85, 0.22),
+    0 4px 8px rgba(51, 65, 85, 0.12);
+}
+
+.clay-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.clay-card {
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.75),
+    0 7px 0 rgba(51, 65, 85, 0.12),
+    0 14px 28px rgba(51, 65, 85, 0.09);
+}
+
+.clay-pill {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.48),
+    0 3px 0 rgba(51, 65, 85, 0.16),
+    0 5px 10px rgba(51, 65, 85, 0.1);
+  transition: transform 100ms ease, box-shadow 100ms ease;
+}
+
+.clay-pill:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 1px 0 rgba(51, 65, 85, 0.16);
+}
+

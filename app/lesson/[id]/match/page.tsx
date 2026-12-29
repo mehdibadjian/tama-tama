@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { VOCAB, LESSONS } from '@/lib/seed-data';
 import { Emoji } from '@/components/Emoji';
 import { setLessonProgress } from '@/lib/progress';
+import { doGrantLearningReward } from '@/lib/gamification-store';
 import { useSpeech } from '@/hooks/useSpeech';
 import type { VocabItem } from '@/lib/types';
 
@@ -36,10 +37,21 @@ export default function MatchPage() {
   const [score, setScore]       = useState(0);     // first-try matches only
   const [missed, setMissed]     = useState(false); // current word already had a wrong tap
   const [done, setDone]         = useState(false);
+  const [earnedCoins, setEarnedCoins] = useState(0);
+  const rewardedRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  function startRound(remaining: VocabItem[]) {
+  function startRound(remaining: VocabItem[], finalScore?: number) {
     if (remaining.length === 0) {
+      if (!rewardedRef.current) {
+        rewardedRef.current = true;
+        const total = lessonVocab.length;
+        const s = finalScore ?? score;
+        const stars = s === total ? 3 : s >= Math.ceil(total * 0.6) ? 2 : 1;
+        setLessonProgress(lessonId, stars);
+        const res = doGrantLearningReward(`mandarin-${lessonId}`, stars);
+        setEarnedCoins(res.coinsEarned);
+      }
       setDone(true);
       return;
     }
@@ -54,6 +66,7 @@ export default function MatchPage() {
   }
 
   useEffect(() => {
+    rewardedRef.current = false;
     const shuffled = shuffle(lessonVocab);
     setQueue(shuffled);
     startRound(shuffled);
@@ -69,11 +82,12 @@ export default function MatchPage() {
     if (vocab.id === target?.id) {
       setRound('correct');
       // Tapping every card until one is right must not earn full stars.
-      if (!missed) setScore(s => s + 1);
+      const nextScore = !missed ? score + 1 : score;
+      if (!missed) setScore(nextScore);
       timerRef.current = setTimeout(() => {
         const remaining = queue.slice(1);
         setQueue(remaining);
-        startRound(remaining);
+        startRound(remaining, nextScore);
       }, 1100);
     } else {
       setRound('wrong');
@@ -86,14 +100,9 @@ export default function MatchPage() {
     }
   }
 
-  useEffect(() => {
-    if (!done) return;
-    const total = lessonVocab.length;
-    const stars = score === total ? 3 : score >= Math.ceil(total * 0.6) ? 2 : 1;
-    setLessonProgress(lessonId, stars);
-  }, [done, lessonId, score, lessonVocab.length]);
-
   function replay() {
+    rewardedRef.current = false;
+    setEarnedCoins(0);
     const shuffled = shuffle(lessonVocab);
     setQueue(shuffled);
     setScore(0);
@@ -126,22 +135,34 @@ export default function MatchPage() {
             </motion.span>
           ))}
         </div>
-        <div className="flex gap-4 mt-4">
+        <div className="clay-pill bg-white/90 text-tama-ink font-black px-5 py-2.5 rounded-full text-sm flex items-center gap-2">
+          <Emoji emoji="🪙" size={18} />
+          {earnedCoins > 0
+            ? `+${earnedCoins} Star Coin${earnedCoins === 1 ? '' : 's'} earned!`
+            : 'Daily coins collected for this lesson'}
+        </div>
+        <div className="flex gap-3 mt-2 flex-wrap justify-center">
           <button
             onClick={replay}
-            className="bg-white text-tama-ink font-black px-7 py-3 rounded-2xl shadow text-lg"
+            className="clay-btn bg-white text-tama-ink font-black px-6 py-3 rounded-2xl text-lg"
           >
             Again
           </button>
           <button
             onClick={() => router.push(`/lesson/${lessonId}/trace`)}
-            className="bg-tama-purple text-white font-black px-7 py-3 rounded-2xl shadow text-lg"
+            className="clay-btn bg-tama-purple text-white font-black px-6 py-3 rounded-2xl text-lg"
           >
             Trace ✏️
           </button>
           <button
+            onClick={() => router.push('/pet')}
+            className="clay-btn bg-amber-300 text-tama-ink font-black px-6 py-3 rounded-2xl text-lg"
+          >
+            Visit Tama
+          </button>
+          <button
             onClick={() => router.push('/map')}
-            className="bg-tama-pink text-white font-black px-7 py-3 rounded-2xl shadow text-lg"
+            className="clay-btn bg-tama-pink text-white font-black px-6 py-3 rounded-2xl text-lg"
           >
             Map →
           </button>

@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { MATH_LESSONS, generateProblems, loadMathSettings } from '@/lib/math-data';
 import { Emoji } from '@/components/Emoji';
 import { setMathProgress } from '@/lib/progress';
+import { doGrantLearningReward } from '@/lib/gamification-store';
 import { useSpeech } from '@/hooks/useSpeech';
 import type { MathProblem } from '@/lib/math-data';
 
@@ -265,10 +266,24 @@ export default function MathQuizPage() {
   const [score,    setScore]    = useState(0);   // first-try answers only
   const [missed,   setMissed]   = useState(false); // current problem already had a wrong tap
   const [done,     setDone]     = useState(false);
+  const [earnedCoins, setEarnedCoins] = useState(0);
+  const rewardedRef = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  function loadRound(remaining: MathProblem[]) {
-    if (remaining.length === 0) { setDone(true); return; }
+  function loadRound(remaining: MathProblem[], finalScore?: number) {
+    if (remaining.length === 0) {
+      if (!rewardedRef.current) {
+        rewardedRef.current = true;
+        const s = finalScore ?? score;
+        const total = problems.length;
+        const stars = total > 0 && s === total ? 3 : s >= Math.ceil(total * 0.6) ? 2 : 1;
+        setMathProgress(lessonId, stars);
+        const res = doGrantLearningReward(`math-${lessonId}`, stars);
+        setEarnedCoins(res.coinsEarned);
+      }
+      setDone(true);
+      return;
+    }
     const p = remaining[0];
     setChoices(buildChoices(p.answer));
     setSelected(null);
@@ -280,6 +295,7 @@ export default function MathQuizPage() {
   }
 
   useEffect(() => {
+    rewardedRef.current = false;
     const generated = generateProblems(lessonId, loadMathSettings());
     setProblems(generated);
     const q = shuffle(generated);
@@ -297,12 +313,13 @@ export default function MathQuizPage() {
     if (val === p.answer) {
       setState('correct');
       // Tapping every choice until one is right must not earn full marks.
-      if (!missed) setScore(s => s + 1);
+      const nextScore = !missed ? score + 1 : score;
+      if (!missed) setScore(nextScore);
       if (p.rhyme) speakMandarin(p.rhyme);
       timer.current = setTimeout(() => {
         const remaining = queue.slice(1);
         setQueue(remaining);
-        loadRound(remaining);
+        loadRound(remaining, nextScore);
       }, 1200);
     } else {
       setState('wrong');
@@ -313,13 +330,9 @@ export default function MathQuizPage() {
     }
   }
 
-  useEffect(() => {
-    if (!done) return;
-    const stars = score === problems.length ? 3 : score >= Math.ceil(problems.length * 0.6) ? 2 : 1;
-    setMathProgress(lessonId, stars);
-  }, [done, lessonId, score, problems.length]);
-
   function replay() {
+    rewardedRef.current = false;
+    setEarnedCoins(0);
     const generated = generateProblems(lessonId, loadMathSettings());
     setProblems(generated);
     const q = shuffle(generated);
@@ -344,9 +357,16 @@ export default function MathQuizPage() {
             </motion.span>
           ))}
         </div>
-        <div className="flex gap-3 mt-2">
-          <button onClick={replay} className="bg-white text-tama-ink font-black px-6 py-3 rounded-2xl shadow text-lg">Again</button>
-          <button onClick={() => router.push('/math')} className="text-white font-black px-6 py-3 rounded-2xl shadow text-lg" style={{ backgroundColor: lesson.color }}>Map →</button>
+        <div className="clay-pill bg-white/90 text-tama-ink font-black px-5 py-2.5 rounded-full text-sm flex items-center gap-2">
+          <Emoji emoji="🪙" size={18} />
+          {earnedCoins > 0
+            ? `+${earnedCoins} Star Coin${earnedCoins === 1 ? '' : 's'} earned!`
+            : 'Daily coins collected for this lesson'}
+        </div>
+        <div className="flex gap-3 mt-2 flex-wrap justify-center">
+          <button onClick={replay} className="clay-btn bg-white text-tama-ink font-black px-6 py-3 rounded-2xl text-lg">Again</button>
+          <button onClick={() => router.push('/pet')} className="clay-btn bg-amber-300 text-tama-ink font-black px-6 py-3 rounded-2xl text-lg">Visit Tama</button>
+          <button onClick={() => router.push('/math')} className="clay-btn text-white font-black px-6 py-3 rounded-2xl text-lg" style={{ backgroundColor: lesson.color }}>Map →</button>
         </div>
       </main>
     );

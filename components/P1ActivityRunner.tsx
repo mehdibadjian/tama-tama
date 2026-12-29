@@ -18,6 +18,7 @@ import {
 } from '@/lib/p1-session';
 import { P1_MAX_STARS } from '@/lib/p1-curriculum-logic';
 import { applyP1Rewards } from '@/lib/pet-state';
+import { doSyncP1Gamification } from '@/lib/gamification-store';
 import { getP1Progress, recordPartialSession, type SeenQuestion } from '@/lib/p1-progress';
 import { playP1Sequence, stopP1Audio, SLOW_RATE, type SpeechPart } from '@/hooks/useSpeech';
 import { useP1Progress } from '@/hooks/useP1Stores';
@@ -302,6 +303,7 @@ export function P1ActivityRunner({ track }: Props) {
     }));
     const levelsBefore = new Map(track.topics.map(t => [t, topicLevel(record?.topicStats?.[t])]));
     const { pet, coinsEarned, progress: after } = applyP1Rewards(track.id, result, seen, now);
+    doSyncP1Gamification(result.stars, now);
     const afterStats = after.completedActivityIds[track.id]?.topicStats;
     const unlocked = track.topics.filter(t => levelsBefore.get(t) === 1 && topicLevel(afterStats?.[t]) === 2);
 
